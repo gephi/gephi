@@ -396,6 +396,8 @@ public final class LongTaskExecutor {
         private volatile Future<V> future;
         // Guarded by the executor's monitor, set at most once (see cancelTask())
         private Timer cancelTimer;
+        // Guarded by this task's monitor: the thread running the task's body, null outside the body
+        private Thread runner;
         private ProgressTicket progress;
 
         public RunningLongTask(LongTask task, Runnable runnable, String taskName, LongTaskErrorHandler errorHandler) {
@@ -443,13 +445,9 @@ public final class LongTaskExecutor {
             }
             V result = null;
             try {
-                if (runnable != null) {
-                    runnable.run();
-                } else if (callable != null) {
-                    result = callable.call();
-                    if (!inBackground) {
-                        future = CompletableFuture.completedFuture(result);
-                    }
+                result = runBody();
+                if (callable != null && !inBackground) {
+                    future = CompletableFuture.completedFuture(result);
                 }
 
                 if (claimFinish()) {
@@ -500,6 +498,25 @@ public final class LongTaskExecutor {
             }
 
             return result;
+        }
+
+        private V runBody() throws Exception {
+            synchronized (this) {
+                runner = Thread.currentThread();
+            }
+            try {
+                if (runnable != null) {
+                    runnable.run();
+                } else if (callable != null) {
+                    return callable.call();
+                }
+                return null;
+            } finally {
+                // From here on the cancel timer can no longer interrupt this thread
+                synchronized (this) {
+                    runner = null;
+                }
+            }
         }
 
         public boolean cancel() {
@@ -569,7 +586,12 @@ public final class LongTaskExecutor {
 
                 if (!inBackground) {
                     Logger.getLogger("").warning("Task from " + name + " did not respond to cancellation request. Interrupting thread.");
-                    Thread.currentThread().interrupt();
+                    // The thread running the task, not this timer's own thread, and only while it runs the body
+                    synchronized (task) {
+                        if (task.runner != null) {
+                            task.runner.interrupt();
+                        }
+                    }
                 }
             }
         }

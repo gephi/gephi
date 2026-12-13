@@ -205,6 +205,35 @@ public class CancelTest {
         Assert.assertFalse("Cancel on A's progress bar cancelled B", taskB.cancelled.get());
     }
 
+    /**
+     * On a synchronous executor, a task that ignores cancel() is interrupted after the delay, as the constructor
+     * documents. The thread to interrupt is the one running the task, not the cancel timer's own thread.
+     */
+    @Test(timeout = 60000)
+    public void testSynchronousCancelInterruptsTaskThread() throws Exception {
+        LongTaskExecutor executor = new LongTaskExecutor(false, "syncInterrupt", 1);
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch interrupted = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Thread caller = new Thread(() -> executor.execute(new IgnoringTask(), () -> {
+            started.countDown();
+            try {
+                release.await(3 * WAIT, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                interrupted.countDown();
+            }
+        }), "syncInterrupt-caller");
+        caller.start();
+        try {
+            Assert.assertTrue(started.await(WAIT, TimeUnit.SECONDS));
+            executor.cancel();
+            Assert.assertTrue("the task thread was never interrupted", interrupted.await(WAIT, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            caller.join(TimeUnit.SECONDS.toMillis(WAIT));
+        }
+    }
+
     private static int countThreads(String name) {
         int n = 0;
         for (ThreadInfo info : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
