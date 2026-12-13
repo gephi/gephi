@@ -1,8 +1,11 @@
 package org.gephi.project.impl;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -10,6 +13,9 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import javax.swing.SwingUtilities;
 import org.gephi.project.api.GephiFormatException;
 import org.gephi.project.api.Project;
@@ -478,6 +484,98 @@ public class ProjectControllerImplTest {
 
         Assert.assertFalse("A cancelled save must not leave a file behind", file.exists());
         Mockito.verify(projectListener, Mockito.never()).saved(project);
+    }
+
+    @Test
+    public void testCancelledOpenLeavesListedProjectUntouched() {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = savedAndClosedProjectWithTwoWorkspaces(pc);
+        Assert.assertEquals(0, project.getWorkspaces().size());
+
+        // Cancelled once the first workspace has been read
+        MockServices.setServices(MockController.class, CancellingProgressTicketProvider.class);
+        Assert.assertNull(pc.openProject(project.getFile()));
+
+        Assert.assertEquals(0, project.getWorkspaces().size());
+    }
+
+    @Test
+    public void testOpenAfterCancelledOpenShowsOnlyTheFilesWorkspaces() {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = savedAndClosedProjectWithTwoWorkspaces(pc);
+        File file = project.getFile();
+
+        MockServices.setServices(MockController.class, CancellingProgressTicketProvider.class);
+        Assert.assertNull(pc.openProject(file));
+
+        MockServices.setServices(MockController.class);
+        Project opened = pc.openProject(file);
+
+        Assert.assertEquals(2, opened.getWorkspaces().size());
+    }
+
+    @Test
+    public void testFailedOpenLeavesListedProjectUntouched() throws IOException {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = savedAndClosedProjectWithTwoWorkspaces(pc);
+        // Same project, but its second workspace can't be parsed
+        File damaged = new File(tempFolder.getRoot(), "damaged.gephi");
+        copyReplacingEntry(project.getFile(), damaged, "Workspace_2_xml", "<workspace");
+
+        try {
+            pc.openProject(damaged);
+            Assert.fail("The damaged file should not open");
+        } catch (GephiFormatException e) {
+            // Expected
+        }
+
+        Assert.assertEquals(0, project.getWorkspaces().size());
+    }
+
+    @Test
+    public void testOpenCurrentProjectsFileShowsItsWorkspaces() {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        pc.newWorkspace(project);
+        File file = new File(tempFolder.getRoot(), "current.gephi");
+        pc.saveProject(project, file);
+
+        Project opened = pc.openProject(file);
+
+        Assert.assertEquals(2, opened.getWorkspaces().size());
+    }
+
+    private Project savedAndClosedProjectWithTwoWorkspaces(ProjectControllerImpl pc) {
+        Project project = pc.newProject();
+        pc.newWorkspace(project);
+        File file = new File(tempFolder.getRoot(), "recent.gephi");
+        pc.saveProject(project, file);
+        Assert.assertTrue(file.length() > 0);
+        pc.closeCurrentProject();
+        // Closed, the project stays listed with its file, as in the recent projects
+        Assert.assertTrue(pc.getProjects().containsProject(project));
+        return project;
+    }
+
+    private static void copyReplacingEntry(File from, File to, String entryName, String content)
+        throws IOException {
+        try (ZipInputStream in = new ZipInputStream(new FileInputStream(from));
+             ZipOutputStream out = new ZipOutputStream(new FileOutputStream(to))) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                out.putNextEntry(new ZipEntry(entry.getName()));
+                if (entry.getName().equals(entryName)) {
+                    out.write(content.getBytes(StandardCharsets.UTF_8));
+                } else {
+                    in.transferTo(out);
+                }
+                out.closeEntry();
+            }
+        }
     }
 
     public static class MockModel implements Model {
