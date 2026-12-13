@@ -242,8 +242,17 @@ public class FilterProcessor {
             Number max = null;
             if (values != null) {
                 for (Number n : values) {
+                    //compareTo ranks NaN above every number, so a single NaN would become the maximum
+                    if (isNaN(n)) {
+                        continue;
+                    }
                     min = min == null ? n : comparator.min(min, n);
                     max = max == null ? n : comparator.max(max, n);
+                }
+                if (min == null && values.length > 0) {
+                    //Only NaN values: keep the [NaN, NaN] range rather than no range at all
+                    min = values[0];
+                    max = values[0];
                 }
             }
 
@@ -304,6 +313,10 @@ public class FilterProcessor {
         }
 
         return res;
+    }
+
+    private static boolean isNaN(Number n) {
+        return (n instanceof Double && ((Double) n).isNaN()) || (n instanceof Float && ((Float) n).isNaN());
     }
 
     private static class NumberComparator implements Comparator<Number> {
