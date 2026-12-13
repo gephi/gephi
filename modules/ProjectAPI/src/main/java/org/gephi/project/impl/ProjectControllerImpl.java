@@ -324,24 +324,22 @@ public class ProjectControllerImpl implements ProjectController {
             Project project = workspace.getProject();
             WorkspaceProviderImpl workspaceProvider = project.getLookup().lookup(WorkspaceProviderImpl.class);
 
-            Workspace toSelectWorkspace = null;
+            // Move off a selected workspace first, so that listeners get unselect() before close()
             if (getCurrentWorkspace() == workspace) {
-                toSelectWorkspace = workspaceProvider.getPrecedingWorkspace(workspace);
+                //Select the one before, or after
+                Workspace toSelectWorkspace = workspaceProvider.getPrecedingWorkspace(workspace);
+                if (toSelectWorkspace == null) {
+                    // The last workspace: closing the project unselects and closes it
+                    closeCurrentProject();
+                    return;
+                }
+                openWorkspace(toSelectWorkspace);
             }
 
             workspaceProvider.removeWorkspace(workspace);
 
             //Event
             fireWorkspaceEvent(EventType.CLOSE, workspace);
-
-            if (getCurrentWorkspace() == workspace) {
-                //Select the one before, or after
-                if (toSelectWorkspace == null) {
-                    closeCurrentProject();
-                } else {
-                    openWorkspace(toSelectWorkspace);
-                }
-            }
         }
     }
 
