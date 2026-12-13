@@ -187,6 +187,10 @@ public class SaveTask implements LongTask {
                 Progress.switchToIndeterminate(progressTicket);
 
                 zipOut.finish();
+                //Closed here and not only quietly below: a write error can be reported by close() alone (network
+                //shares and cloud-synced folders do), and it must fail the save before the file is moved over the
+                //destination
+                dos.close();
             } finally {
                 if (dos != null) {
                     try {

@@ -360,6 +360,27 @@ public class SaveAndLoadTaskTest {
         Assert.assertNull(result);
     }
 
+    @Test
+    public void testWriteErrorReportedAtCloseFailsTheSaveAndKeepsThePreviousFile() throws Exception {
+        MockServices.setServices(MockXMLPersistenceProvider.class);
+        ProjectImpl project = Utils.newWorkspace().getProject();
+        File file = new File(tempFolder.getRoot(), "shared.gephi");
+        Assert.assertTrue(new SaveTask(project, file).run());
+        byte[] previous = Files.readAllBytes(file.toPath());
+        Assert.assertTrue(previous.length > LostWriteStream.BYTES_WRITTEN);
+
+        try {
+            new LostWriteSaveTask(project, file).run();
+            Assert.fail("A save whose data did not reach the disk must not report success");
+        } catch (GephiFormatException expected) {
+            // The write error reported by close()
+        }
+
+        Assert.assertArrayEquals("The previous project file must be left untouched", previous,
+            Files.readAllBytes(file.toPath()));
+        assertNoTempFile();
+    }
+
     private GephiFormatException assertSaveFails(ProjectImpl project, File file) {
         try {
             new SaveTask(project, file).run();
@@ -449,6 +470,61 @@ public class SaveAndLoadTaskTest {
         @Override
         File newSystemTempFile() throws IOException {
             return systemTempFile != null ? systemTempFile : super.newSystemTempFile();
+        }
+    }
+
+    /**
+     * Writes through a stream that, as network and cloud-synced file systems can, accepts every write but reports
+     * the lost data only when closed.
+     */
+    private static class LostWriteSaveTask extends SaveTask {
+
+        LostWriteSaveTask(ProjectImpl project, File file) {
+            super(project, file);
+        }
+
+        @Override
+        FileOutputStream newOutputStream(File writeFile) throws FileNotFoundException {
+            return new LostWriteStream(writeFile);
+        }
+    }
+
+    /**
+     * Keeps the first bytes only and throws from close() when anything was lost.
+     */
+    private static class LostWriteStream extends FileOutputStream {
+
+        static final int BYTES_WRITTEN = 64;
+        private long accepted;
+        private boolean lost;
+
+        LostWriteStream(File file) throws FileNotFoundException {
+            super(file);
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            write(new byte[] {(byte) b}, 0, 1);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            int kept = (int) Math.max(0, Math.min(len, BYTES_WRITTEN - accepted));
+            if (kept > 0) {
+                super.write(b, off, kept);
+            }
+            if (kept < len) {
+                lost = true;
+            }
+            accepted += len;
+        }
+
+        @Override
+        public void close() throws IOException {
+            super.close();
+            if (lost) {
+                throw new IOException("Input/output error");
+            }
         }
     }
 }
