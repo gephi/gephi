@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.gephi.graph.api.GraphModel;
 import org.gephi.layout.api.LayoutController;
 import org.gephi.layout.api.LayoutModel;
@@ -110,6 +111,62 @@ public class LayoutControllerImplTest {
             runningEvents);
     }
 
+    @Test(timeout = 60000)
+    public void testStopLayoutStopsQueuedRun() {
+        EndlessLayout layout = new EndlessLayout();
+        layoutController.setLayout(layout);
+        LayoutModel model = layoutController.getModel();
+        try {
+            layoutController.executeLayout();
+            awaitIterations(layout);
+            // A second run submitted while the first iterates, as a plugin or script can
+            layoutController.executeLayout();
+            layoutController.stopLayout();
+
+            boolean stopped = awaitNotRunning(model);
+            Assert.assertTrue("a layout run still iterates after stopLayout(), runs started: " + layout.inits.get(),
+                stopped);
+        } finally {
+            layout.stopAll = true;
+        }
+    }
+
+    @Test(timeout = 60000)
+    public void testClosingProjectStopsQueuedRun() {
+        EndlessLayout layout = new EndlessLayout();
+        layoutController.setLayout(layout);
+        LayoutModel model = layoutController.getModel();
+        try {
+            layoutController.executeLayout();
+            awaitIterations(layout);
+            layoutController.executeLayout();
+            projectController.closeCurrentProject();
+
+            boolean stopped = awaitNotRunning(model);
+            Assert.assertTrue("a layout run still iterates on the closed workspace, runs started: "
+                + layout.inits.get(), stopped);
+        } finally {
+            layout.stopAll = true;
+            projectController.newProject();
+        }
+    }
+
+    private static void awaitIterations(EndlessLayout layout) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (layout.iterations.get() == 0 && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        Assert.assertTrue("the layout never iterated", layout.iterations.get() > 0);
+    }
+
+    private static boolean awaitNotRunning(LayoutModel model) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (model.isRunning() && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        return !model.isRunning();
+    }
+
     /**
      * Each iteration waits until the test releases it.
      */
@@ -138,6 +195,55 @@ public class LayoutControllerImplTest {
         @Override
         public boolean canAlgo() {
             return true;
+        }
+
+        @Override
+        public void endAlgo() {
+        }
+
+        @Override
+        public LayoutProperty[] getProperties() {
+            return new LayoutProperty[0];
+        }
+
+        @Override
+        public void resetPropertiesValues() {
+        }
+
+        @Override
+        public LayoutBuilder getBuilder() {
+            return builder;
+        }
+    }
+
+    /**
+     * Its canAlgo() stays true, as ForceAtlas2's does: a run ends only when it is stopped.
+     */
+    private static class EndlessLayout implements Layout {
+
+        final AtomicInteger inits = new AtomicInteger();
+        final AtomicInteger iterations = new AtomicInteger();
+        volatile boolean stopAll;
+        private final LayoutBuilder builder = new MockLayoutBuilder();
+
+        @Override
+        public void initAlgo() {
+            inits.incrementAndGet();
+        }
+
+        @Override
+        public void setGraphModel(GraphModel graphModel) {
+        }
+
+        @Override
+        public void goAlgo() {
+            iterations.incrementAndGet();
+            Thread.yield();
+        }
+
+        @Override
+        public boolean canAlgo() {
+            return !stopAll;
         }
 
         @Override
