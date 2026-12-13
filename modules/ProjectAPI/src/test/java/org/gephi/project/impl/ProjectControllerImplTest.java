@@ -29,6 +29,7 @@ import org.junit.Test;
 import org.junit.rules.ExpectedException;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnitRunner;
@@ -261,6 +262,38 @@ public class ProjectControllerImplTest {
         Mockito.verify(workspaceListener).unselect(workspace);
         Mockito.verify(workspaceListener).close(workspace);
         Mockito.verify(projectListener).closed(project);
+    }
+
+    @Test
+    public void testDeleteSelectedWorkspaceUnselectsItBeforeClosingIt() {
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        Workspace originalWorkspace = pc.getCurrentWorkspace();
+        Workspace workspace = pc.newWorkspace(project);
+        pc.addWorkspaceListener(workspaceListener);
+        pc.deleteWorkspace(originalWorkspace);
+
+        InOrder inOrder = Mockito.inOrder(workspaceListener);
+        inOrder.verify(workspaceListener).unselect(originalWorkspace);
+        inOrder.verify(workspaceListener).close(originalWorkspace);
+        Mockito.verify(workspaceListener).select(workspace);
+        Mockito.verify(workspaceListener, Mockito.never()).select(originalWorkspace);
+        Assert.assertEquals(Collections.singletonList(workspace), project.getWorkspaces());
+    }
+
+    @Test
+    public void testDeleteLastWorkspaceUnselectsItBeforeClosingIt() {
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        pc.newProject();
+        Workspace workspace = pc.getCurrentWorkspace();
+        pc.addWorkspaceListener(workspaceListener);
+        pc.deleteWorkspace(workspace);
+
+        InOrder inOrder = Mockito.inOrder(workspaceListener);
+        inOrder.verify(workspaceListener).unselect(workspace);
+        inOrder.verify(workspaceListener).close(workspace);
+        Mockito.verify(workspaceListener).unselect(workspace);
+        Mockito.verify(workspaceListener).close(workspace);
     }
 
     @Test
