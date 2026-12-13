@@ -119,13 +119,14 @@ public class FilterThread extends Thread {
                         }
                     }
                 }
+                // break rather than return, so that the property changes left below are still applied
                 if (!running) {
-                    return;
+                    break;
                 }
                 continue;
             }
             if (!running) {
-                return;
+                break;
             }
             ProgressTicket progressTicket = null;
             try {

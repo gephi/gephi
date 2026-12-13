@@ -10,7 +10,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.gephi.filters.api.Range;
+import org.gephi.filters.plugin.attribute.AttributeRangeBuilder.AttributeRangeFilter;
 import org.gephi.filters.plugin.graph.GiantComponentBuilder;
+import org.gephi.filters.spi.FilterProperty;
+import org.gephi.graph.GraphGenerator;
 import org.gephi.graph.api.Graph;
 import org.gephi.graph.api.Node;
 import org.junit.Assert;
@@ -156,6 +160,29 @@ public class FilterThreadTest {
         await().atMost(10, TimeUnit.SECONDS).until(() -> filterModel.getCurrentResult() != null);
 
         stop(filterThread);
+    }
+
+    @Test
+    public void testPropertyChangeIsAppliedWhenStoppedWhileIdle() throws Exception {
+        FilterModelImpl filterModel = Utils.newFilterModelWithGraph();
+        AttributeRangeFilter.Node filter = new AttributeRangeFilter.Node(
+            filterModel.getGraphModel().getNodeTable().getColumn(GraphGenerator.INT_COLUMN));
+        FilterProperty rangeProperty = filter.getRangeProperty();
+        FilterQueryImpl query = new FilterQueryImpl(null, filter);
+        filterModel.setFilterState(true, false, query);
+
+        //Started without a query, so the thread goes straight to waiting for one
+        FilterThread filterThread = new FilterThread(filterModel, query);
+        filterThread.start();
+        await().atMost(10, TimeUnit.SECONDS).until(() -> filterThread.getState() == Thread.State.WAITING);
+
+        //A property change handed to the thread, then a stop before it has woken up
+        Range range = new Range(1, 2);
+        AtomicReference<Object> applied = new AtomicReference<>();
+        filterThread.addModifier(new FilterThread.PropertyModifier(query, rangeProperty, range, applied::set));
+        stop(filterThread);
+
+        Assert.assertSame(range, applied.get());
     }
 
     private static FilterThread startFilterThread(FilterModelImpl filterModel, BlockingFilter filter) {
