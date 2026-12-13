@@ -98,7 +98,7 @@ public class LayoutControllerImpl implements LayoutController, Controller<Layout
             public void close(Workspace workspace) {
                 LayoutModelImpl model = getModel(workspace);
                 if (model != null) {
-                    model.getExecutor().cancel();
+                    model.cancelAll();
                 }
             }
 
@@ -175,7 +175,7 @@ public class LayoutControllerImpl implements LayoutController, Controller<Layout
     @Override
     public void stopLayout() {
         LayoutModelImpl model = getModel();
-        model.getExecutor().cancel();
+        model.cancelAll();
     }
 
     private static class LayoutRun implements LongTask, Runnable {
