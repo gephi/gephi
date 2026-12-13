@@ -44,6 +44,7 @@ package org.gephi.filters;
 
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import org.gephi.filters.api.Query;
 import org.gephi.graph.api.GraphModel;
 import org.gephi.graph.api.GraphObserver;
 import org.openide.util.Exceptions;
@@ -117,8 +118,11 @@ public class FilterAutoRefreshor extends Thread {
     }
 
     public void manualRefresh() {
-        if (filterModel.getFilterThread() != null && filterModel.getCurrentQuery() != null) {
-            filterModel.getFilterThread().setRootQuery((AbstractQueryImpl) filterModel.getCurrentQuery());
+        //Read each once: the filter can be cleared from another thread between two reads
+        FilterThread filterThread = filterModel.getFilterThread();
+        Query currentQuery = filterModel.getCurrentQuery();
+        if (filterThread != null && currentQuery != null) {
+            filterThread.setRootQuery((AbstractQueryImpl) currentQuery);
         }
     }
 }
