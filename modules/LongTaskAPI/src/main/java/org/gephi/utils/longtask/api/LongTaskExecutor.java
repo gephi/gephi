@@ -90,6 +90,8 @@ public final class LongTaskExecutor {
     // Background tasks submitted and not completed yet, in submission order. A task is added
     // before its thread starts it, so the executor counts as running from execute() on.
     private final Queue<RunningLongTask> pendingTasks = new ConcurrentLinkedQueue<>();
+    // Serializes the synchronous execute() calls, see execute(RunningLongTask)
+    private final Object synchronousLock = new Object();
     private LongTaskListener listener;
     private LongTaskErrorHandler defaultErrorHandler;
 
@@ -187,9 +189,14 @@ public final class LongTaskExecutor {
         // is typically called from the EDT (the progress bar's Cancel button), so a
         // monitor held here would block the EDT until the task completes and the cancel
         // request would always arrive too late to be of any use.
-        currentTask = runningLongtask;
-        runningLongtask.call();
-        return runningLongtask.future;
+        // Callers on several threads still run one task at a time, on a lock of their own:
+        // currentTask holds a single task, so a second body running at once would leave the
+        // first one untracked, and isRunning() false while it runs.
+        synchronized (synchronousLock) {
+            currentTask = runningLongtask;
+            runningLongtask.call();
+            return runningLongtask.future;
+        }
     }
 
     /**

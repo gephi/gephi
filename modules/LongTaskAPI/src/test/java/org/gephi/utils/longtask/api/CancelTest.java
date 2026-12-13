@@ -234,6 +234,48 @@ public class CancelTest {
         }
     }
 
+    /**
+     * Two threads calling execute() on one synchronous executor. While either task body runs, the executor reports
+     * itself running.
+     */
+    @Test(timeout = 60000)
+    public void testSynchronousExecutorRunningWhileAnyBodyRuns() throws Exception {
+        LongTaskExecutor executor = new LongTaskExecutor(false, "syncTwoCallers");
+        CountDownLatch aStarted = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Thread callerA = new Thread(() -> executor.execute(null, () -> {
+            aStarted.countDown();
+            awaitQuietly(releaseA, 3 * WAIT);
+        }), "syncTwoCallers-a");
+        callerA.start();
+        Thread callerB = null;
+        try {
+            Assert.assertTrue(aStarted.await(WAIT, TimeUnit.SECONDS));
+            CountDownLatch bReturned = new CountDownLatch(1);
+            callerB = new Thread(() -> {
+                try {
+                    executor.execute(null, () -> {
+                    });
+                } catch (IllegalStateException documented) {
+                    // "if a task is still executing at this time"
+                } finally {
+                    bReturned.countDown();
+                }
+            }, "syncTwoCallers-b");
+            callerB.start();
+            // Either B waits for A, or B runs and returns; give it the time to return
+            bReturned.await(2, TimeUnit.SECONDS);
+            Assert.assertTrue("A's body is running but isRunning() is false", executor.isRunning());
+        } finally {
+            releaseA.countDown();
+            callerA.join(TimeUnit.SECONDS.toMillis(WAIT));
+            if (callerB != null) {
+                callerB.join(TimeUnit.SECONDS.toMillis(WAIT));
+            }
+        }
+        Assert.assertFalse(executor.isRunning());
+    }
+
     private static int countThreads(String name) {
         int n = 0;
         for (ThreadInfo info : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
