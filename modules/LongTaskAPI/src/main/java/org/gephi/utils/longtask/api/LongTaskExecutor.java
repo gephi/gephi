@@ -536,7 +536,12 @@ public final class LongTaskExecutor {
                 // Claim the completion before interrupting the task thread, otherwise
                 // that thread may complete the task (and make isRunning() false) while
                 // the listener hasn't been notified yet.
-                boolean claimed = task.claimFinish();
+                if (!task.claimFinish()) {
+                    // The task completed as this timer fired: its thread already finished it, and its future
+                    // holds the result. Cancelling the future now would discard that result and interrupt the
+                    // thread after the fact.
+                    return;
+                }
                 try {
                     if (task.future != null) {
                         task.future.cancel(interruptCancel);
@@ -548,9 +553,7 @@ public final class LongTaskExecutor {
                     // The completion is claimed above, so it has to be performed here even
                     // if the cancellation failed, otherwise no other thread can complete
                     // the task anymore.
-                    if (claimed) {
-                        finished(task, true);
-                    }
+                    finished(task, true);
                 }
 
                 if (!inBackground) {

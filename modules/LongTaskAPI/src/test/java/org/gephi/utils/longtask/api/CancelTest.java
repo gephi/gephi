@@ -133,6 +133,50 @@ public class CancelTest {
         }
     }
 
+    /**
+     * A cancel timer that fires as its task completes, after the task's thread claimed the completion, must leave
+     * the completed task alone: its future keeps the result and its thread is not interrupted. The test holds the
+     * executor's monitor so the worker, having claimed the completion, waits to complete the task while the timer
+     * fires.
+     */
+    @Test(timeout = 60000)
+    public void testTimerFiringAsTaskCompletesLeavesTaskAlone() throws Exception {
+        String name = "lateTimer";
+        LongTaskExecutor executor = new LongTaskExecutor(true, name, 1);
+        CountDownLatch finished = new CountDownLatch(1);
+        executor.setLongTaskListener(task -> finished.countDown());
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+
+        Future<Integer> future = executor.execute(new IgnoringTask(), () -> {
+            started.countDown();
+            awaitQuietly(release, WAIT);
+            return 42;
+        }, "T", null);
+        Assert.assertTrue(started.await(WAIT, TimeUnit.SECONDS));
+        boolean cancelledByTimer;
+        synchronized (executor) {
+            executor.cancel();
+            release.countDown();
+            // The body returned and the worker claimed the completion; it now waits for the monitor
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT);
+            while (!isBlocked(name) && System.nanoTime() < deadline) {
+                Thread.yield();
+            }
+            Assert.assertTrue("the worker did not reach the completion", isBlocked(name));
+            // The timer is due 1 s after cancel(); give it 3 s to act on the future
+            deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (!future.isCancelled() && System.nanoTime() < deadline) {
+                Thread.yield();
+            }
+            cancelledByTimer = future.isCancelled();
+        }
+        Assert.assertTrue(finished.await(WAIT, TimeUnit.SECONDS));
+        Assert.assertFalse("the future of a task that completed with 42 was cancelled by its cancel timer",
+            cancelledByTimer);
+        Assert.assertEquals(42, future.get(WAIT, TimeUnit.SECONDS).intValue());
+    }
+
     private static int countThreads(String name) {
         int n = 0;
         for (ThreadInfo info : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
