@@ -1,5 +1,8 @@
 package org.gephi.timeline;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.gephi.filters.api.FilterController;
 import org.gephi.filters.api.FilterModel;
 import org.gephi.filters.api.Query;
@@ -19,6 +22,8 @@ import org.gephi.project.api.Project;
 import org.gephi.project.api.ProjectController;
 import org.gephi.project.api.Workspace;
 import org.gephi.timeline.api.TimelineController;
+import org.gephi.timeline.api.TimelineModelEvent;
+import org.gephi.timeline.api.TimelineModelListener;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -112,5 +117,52 @@ public class TimelineControllerImplTest {
         Assert.assertEquals(0, degreeQuery.getChildren().length);
 
         filterController.filterVisible(null);
+    }
+
+    @Test(timeout = 60_000)
+    public void testPlayStartedAsTheAnimatorStopsAtTheEndCanBeStopped() throws Exception {
+        GraphModel graphModel = GraphGenerator.build(workspace).getGraphModel();
+        Node n1 = graphModel.factory().newNode("1");
+        n1.addInterval(new Interval(0.0, 10.0));
+        graphModel.getGraph().addNode(n1);
+        TimelineController timelineController = Lookup.getDefault().lookup(TimelineController.class);
+        timelineController.setCustomBounds(0.0, 10.0);
+        timelineController.setInterval(8.0, 10.0);
+
+        //Holds the animator in its PLAY_STOP event, sent when its first tick finds the interval at the end
+        AtomicReference<Thread> firstAnimator = new AtomicReference<>();
+        CountDownLatch stopping = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        TimelineModelListener holdFirstStop = event -> {
+            if (event.getEventType() == TimelineModelEvent.EventType.PLAY_STOP
+                && Thread.currentThread().getName().equals("Timeline animator")
+                && firstAnimator.compareAndSet(null, Thread.currentThread())) {
+                stopping.countDown();
+                try {
+                    resume.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        timelineController.addListener(holdFirstStop);
+        try {
+            timelineController.setPlaySpeed(10);
+            timelineController.startPlay();
+            Assert.assertTrue(stopping.await(20, TimeUnit.SECONDS));
+
+            //Play is started again meanwhile, with a first tick far enough away not to run during the test
+            timelineController.setPlaySpeed(60_000);
+            timelineController.startPlay();
+            resume.countDown();
+
+            timelineController.stopPlay();
+            firstAnimator.get().join(10_000);
+            Assert.assertFalse("First animator still running", firstAnimator.get().isAlive());
+            Assert.assertFalse(timelineController.getModel().isPlaying());
+        } finally {
+            resume.countDown();
+            timelineController.removeListener(holdFirstStop);
+        }
     }
 }

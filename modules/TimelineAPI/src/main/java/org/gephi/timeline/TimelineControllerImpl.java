@@ -85,7 +85,7 @@ public class TimelineControllerImpl implements TimelineController, Controller<Ti
     private final List<TimelineModelListener> listeners;
     private final Object observerLock = new Object();
     private volatile GraphObserverThread observerThread;
-    private ScheduledExecutorService playExecutor;
+    private volatile ScheduledExecutorService playExecutor;
 
     public TimelineControllerImpl() {
         listeners = new ArrayList<>();
@@ -413,13 +413,15 @@ public class TimelineControllerImpl implements TimelineController, Controller<Ti
 
     @Override
     public void stopPlay() {
+        // Read before PLAY_STOP is sent: a listener can start play again, which replaces playExecutor
+        ScheduledExecutorService executor = playExecutor;
         TimelineModelImpl currentModel = getModel();
         if (currentModel != null && currentModel.isPlaying()) {
             currentModel.setPlaying(false);
             fireTimelineModelEvent(new TimelineModelEvent(TimelineModelEvent.EventType.PLAY_STOP, currentModel, null));
         }
-        if (playExecutor != null) {
-            playExecutor.shutdown();
+        if (executor != null) {
+            executor.shutdown();
         }
     }
 
