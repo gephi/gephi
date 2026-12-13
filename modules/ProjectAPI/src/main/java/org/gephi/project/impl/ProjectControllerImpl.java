@@ -442,8 +442,25 @@ public class ProjectControllerImpl implements ProjectController {
         warnIfEventDispatchThread("duplicateWorkspace");
         synchronized (this) {
             DuplicateTask duplicateTask = new DuplicateTask(workspace);
+            WorkspaceProviderImpl workspaceProvider =
+                workspace.getProject().getLookup().lookup(WorkspaceProviderImpl.class);
             Future<WorkspaceImpl> res = longTaskExecutor.execute(duplicateTask, () -> {
-                WorkspaceImpl newWorkspace = duplicateTask.run();
+                List<Workspace> existing = Arrays.asList(workspaceProvider.getWorkspaces());
+                WorkspaceImpl duplicated = null;
+                try {
+                    duplicated = duplicateTask.run();
+                } finally {
+                    if (duplicated == null) {
+                        // The task adds the new workspace to the project before copying into it, so a
+                        // cancelled or failed duplicate leaves it there unless it is removed
+                        for (Workspace w : workspaceProvider.getWorkspaces()) {
+                            if (!existing.contains(w)) {
+                                workspaceProvider.removeWorkspace(w);
+                            }
+                        }
+                    }
+                }
+                WorkspaceImpl newWorkspace = duplicated;
                 // Null if cancelled
                 if (newWorkspace != null) {
                     newWorkspace.getLookup().lookup(WorkspaceInformationImpl.class).setName(
