@@ -90,7 +90,8 @@ public final class LongTaskExecutor {
     // Background tasks submitted and not completed yet, in submission order. A task is added
     // before its thread starts it, so the executor counts as running from execute() on.
     private final Queue<RunningLongTask> pendingTasks = new ConcurrentLinkedQueue<>();
-    private Timer cancelTimer;
+    // Serializes the synchronous execute() calls, see execute(RunningLongTask)
+    private final Object synchronousLock = new Object();
     private LongTaskListener listener;
     private LongTaskErrorHandler defaultErrorHandler;
 
@@ -188,9 +189,14 @@ public final class LongTaskExecutor {
         // is typically called from the EDT (the progress bar's Cancel button), so a
         // monitor held here would block the EDT until the task completes and the cancel
         // request would always arrive too late to be of any use.
-        currentTask = runningLongtask;
-        runningLongtask.call();
-        return runningLongtask.future;
+        // Callers on several threads still run one task at a time, on a lock of their own:
+        // currentTask holds a single task, so a second body running at once would leave the
+        // first one untracked, and isRunning() false while it runs.
+        synchronized (synchronousLock) {
+            currentTask = runningLongtask;
+            runningLongtask.call();
+            return runningLongtask.future;
+        }
     }
 
     /**
@@ -258,23 +264,37 @@ public final class LongTaskExecutor {
                     removeCancelledTasks();
                     rlt = pendingTasks.peek();
                 }
-                if (rlt != null) {
-                    boolean res = rlt.cancel();
-                    if (interruptCancel && !res) {
-                        cancelTimer = new Timer(name + "_cancelTimer");
-                        cancelTimer.schedule(new InterruptTimerTask(rlt), interruptDelay);
-                    }
-                }
+                cancelTask(rlt);
             }
         } else {
-            RunningLongTask rlt = currentTask;
-            if (rlt != null) {
-                boolean res = rlt.cancel();
-                if (interruptCancel && !res) {
-                    cancelTimer = new Timer(name + "_cancelTimer");
-                    cancelTimer.schedule(new InterruptTimerTask(rlt), interruptDelay);
-                }
-            }
+            cancelTask(currentTask);
+        }
+    }
+
+    /**
+     * Cancels the given task if it hasn't completed yet. The Cancel button of a task's progress bar calls this
+     * rather than {@link #cancel()}: the bar stays up while the worker finishes the progress of a completed task,
+     * and by then {@link #cancel()} targets the next task.
+     */
+    private synchronized void cancelIfRunning(RunningLongTask rlt) {
+        if (rlt == currentTask || pendingTasks.contains(rlt)) {
+            cancelTask(rlt);
+        }
+    }
+
+    /**
+     * Asks the task to cancel itself and, if it doesn't and an interrupt delay is set, schedules its cancel timer.
+     * A task gets one timer at most, however many times it is cancelled, and the timer is the task's own so
+     * completing the task cancels it. Called with this executor's monitor held.
+     */
+    private void cancelTask(RunningLongTask rlt) {
+        if (rlt == null) {
+            return;
+        }
+        boolean res = rlt.cancel();
+        if (interruptCancel && !res && rlt.cancelTimer == null) {
+            rlt.cancelTimer = new Timer(name + "_cancelTimer");
+            rlt.cancelTimer.schedule(new InterruptTimerTask(rlt), interruptDelay);
         }
     }
 
@@ -348,9 +368,10 @@ public final class LongTaskExecutor {
     private void finished(RunningLongTask runningLongTask, boolean notifyListener) {
         LongTaskListener listenerToNotify = null;
         synchronized (this) {
-            if (cancelTimer != null) {
-                cancelTimer.cancel();
-                cancelTimer = null;
+            // Only this task's own timer: a timer completing its task late must not cancel the timer of the
+            // task that was cancelled next
+            if (runningLongTask.cancelTimer != null) {
+                runningLongTask.cancelTimer.cancel();
             }
             if (currentTask == runningLongTask) {
                 currentTask = null;
@@ -380,6 +401,10 @@ public final class LongTaskExecutor {
         private final LongTaskErrorHandler errorHandler;
         private final AtomicBoolean finishClaimed = new AtomicBoolean();
         private volatile Future<V> future;
+        // Guarded by the executor's monitor, set at most once (see cancelTask())
+        private Timer cancelTimer;
+        // Guarded by this task's monitor: the thread running the task's body, null outside the body
+        private Thread runner;
         private ProgressTicket progress;
 
         public RunningLongTask(LongTask task, Runnable runnable, String taskName, LongTaskErrorHandler errorHandler) {
@@ -402,7 +427,7 @@ public final class LongTaskExecutor {
             ProgressTicketProvider progressProvider = Lookup.getDefault().lookup(ProgressTicketProvider.class);
             if (progressProvider != null) {
                 this.progress = progressProvider.createTicket(taskName, () -> {
-                    LongTaskExecutor.this.cancel();
+                    LongTaskExecutor.this.cancelIfRunning(this);
                     return true;
                 });
                 if (task != null) {
@@ -427,13 +452,9 @@ public final class LongTaskExecutor {
             }
             V result = null;
             try {
-                if (runnable != null) {
-                    runnable.run();
-                } else if (callable != null) {
-                    result = callable.call();
-                    if (!inBackground) {
-                        future = CompletableFuture.completedFuture(result);
-                    }
+                result = runBody();
+                if (callable != null && !inBackground) {
+                    future = CompletableFuture.completedFuture(result);
                 }
 
                 if (claimFinish()) {
@@ -486,6 +507,25 @@ public final class LongTaskExecutor {
             return result;
         }
 
+        private V runBody() throws Exception {
+            synchronized (this) {
+                runner = Thread.currentThread();
+            }
+            try {
+                if (runnable != null) {
+                    runnable.run();
+                } else if (callable != null) {
+                    return callable.call();
+                }
+                return null;
+            } finally {
+                // From here on the cancel timer can no longer interrupt this thread
+                synchronized (this) {
+                    runner = null;
+                }
+            }
+        }
+
         public boolean cancel() {
             if (task != null) {
                 return task.cancel();
@@ -531,7 +571,12 @@ public final class LongTaskExecutor {
                 // Claim the completion before interrupting the task thread, otherwise
                 // that thread may complete the task (and make isRunning() false) while
                 // the listener hasn't been notified yet.
-                boolean claimed = task.claimFinish();
+                if (!task.claimFinish()) {
+                    // The task completed as this timer fired: its thread already finished it, and its future
+                    // holds the result. Cancelling the future now would discard that result and interrupt the
+                    // thread after the fact.
+                    return;
+                }
                 try {
                     if (task.future != null) {
                         task.future.cancel(interruptCancel);
@@ -543,14 +588,17 @@ public final class LongTaskExecutor {
                     // The completion is claimed above, so it has to be performed here even
                     // if the cancellation failed, otherwise no other thread can complete
                     // the task anymore.
-                    if (claimed) {
-                        finished(task, true);
-                    }
+                    finished(task, true);
                 }
 
                 if (!inBackground) {
                     Logger.getLogger("").warning("Task from " + name + " did not respond to cancellation request. Interrupting thread.");
-                    Thread.currentThread().interrupt();
+                    // The thread running the task, not this timer's own thread, and only while it runs the body
+                    synchronized (task) {
+                        if (task.runner != null) {
+                            task.runner.interrupt();
+                        }
+                    }
                 }
             }
         }
