@@ -177,6 +177,34 @@ public class CancelTest {
         Assert.assertEquals(42, future.get(WAIT, TimeUnit.SECONDS).intValue());
     }
 
+    /**
+     * Cancel on a task's progress bar cancels that task only. The worker finishes a task's progress after
+     * completing it, so the bar is still on screen while the next task starts.
+     */
+    @Test(timeout = 60000)
+    public void testCancelOnFinishingTasksProgressDoesNotCancelNextTask() throws Exception {
+        LongTaskExecutor executor = new LongTaskExecutor(true, "progressCancel");
+        RecordingTask taskA = new RecordingTask();
+        RecordingTask taskB = new RecordingTask();
+        CountDownLatch bothFinished = new CountDownLatch(2);
+        executor.setLongTaskListener(task -> bothFinished.countDown());
+        CountDownLatch bSubmitted = new CountDownLatch(1);
+        // Cancel is clicked on A's progress bar while A's progress finishes
+        HookedTickets.HOOKS.put("A", onWorker -> {
+            if (onWorker) {
+                HookedTickets.CANCELLABLES.get("A").cancel();
+            }
+        });
+
+        executor.execute(taskA, () -> awaitQuietly(bSubmitted, WAIT), "A", null);
+        executor.execute(taskB, () -> {
+        }, "B", null);
+        bSubmitted.countDown();
+        Assert.assertTrue(bothFinished.await(WAIT, TimeUnit.SECONDS));
+
+        Assert.assertFalse("Cancel on A's progress bar cancelled B", taskB.cancelled.get());
+    }
+
     private static int countThreads(String name) {
         int n = 0;
         for (ThreadInfo info : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {

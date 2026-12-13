@@ -265,6 +265,17 @@ public final class LongTaskExecutor {
     }
 
     /**
+     * Cancels the given task if it hasn't completed yet. The Cancel button of a task's progress bar calls this
+     * rather than {@link #cancel()}: the bar stays up while the worker finishes the progress of a completed task,
+     * and by then {@link #cancel()} targets the next task.
+     */
+    private synchronized void cancelIfRunning(RunningLongTask rlt) {
+        if (rlt == currentTask || pendingTasks.contains(rlt)) {
+            cancelTask(rlt);
+        }
+    }
+
+    /**
      * Asks the task to cancel itself and, if it doesn't and an interrupt delay is set, schedules its cancel timer.
      * A task gets one timer at most, however many times it is cancelled, and the timer is the task's own so
      * completing the task cancels it. Called with this executor's monitor held.
@@ -407,7 +418,7 @@ public final class LongTaskExecutor {
             ProgressTicketProvider progressProvider = Lookup.getDefault().lookup(ProgressTicketProvider.class);
             if (progressProvider != null) {
                 this.progress = progressProvider.createTicket(taskName, () -> {
-                    LongTaskExecutor.this.cancel();
+                    LongTaskExecutor.this.cancelIfRunning(this);
                     return true;
                 });
                 if (task != null) {
