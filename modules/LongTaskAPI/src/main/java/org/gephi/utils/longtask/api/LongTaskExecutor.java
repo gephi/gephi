@@ -90,7 +90,6 @@ public final class LongTaskExecutor {
     // Background tasks submitted and not completed yet, in submission order. A task is added
     // before its thread starts it, so the executor counts as running from execute() on.
     private final Queue<RunningLongTask> pendingTasks = new ConcurrentLinkedQueue<>();
-    private Timer cancelTimer;
     private LongTaskListener listener;
     private LongTaskErrorHandler defaultErrorHandler;
 
@@ -258,23 +257,26 @@ public final class LongTaskExecutor {
                     removeCancelledTasks();
                     rlt = pendingTasks.peek();
                 }
-                if (rlt != null) {
-                    boolean res = rlt.cancel();
-                    if (interruptCancel && !res) {
-                        cancelTimer = new Timer(name + "_cancelTimer");
-                        cancelTimer.schedule(new InterruptTimerTask(rlt), interruptDelay);
-                    }
-                }
+                cancelTask(rlt);
             }
         } else {
-            RunningLongTask rlt = currentTask;
-            if (rlt != null) {
-                boolean res = rlt.cancel();
-                if (interruptCancel && !res) {
-                    cancelTimer = new Timer(name + "_cancelTimer");
-                    cancelTimer.schedule(new InterruptTimerTask(rlt), interruptDelay);
-                }
-            }
+            cancelTask(currentTask);
+        }
+    }
+
+    /**
+     * Asks the task to cancel itself and, if it doesn't and an interrupt delay is set, schedules its cancel timer.
+     * A task gets one timer at most, however many times it is cancelled, and the timer is the task's own so
+     * completing the task cancels it. Called with this executor's monitor held.
+     */
+    private void cancelTask(RunningLongTask rlt) {
+        if (rlt == null) {
+            return;
+        }
+        boolean res = rlt.cancel();
+        if (interruptCancel && !res && rlt.cancelTimer == null) {
+            rlt.cancelTimer = new Timer(name + "_cancelTimer");
+            rlt.cancelTimer.schedule(new InterruptTimerTask(rlt), interruptDelay);
         }
     }
 
@@ -348,9 +350,10 @@ public final class LongTaskExecutor {
     private void finished(RunningLongTask runningLongTask, boolean notifyListener) {
         LongTaskListener listenerToNotify = null;
         synchronized (this) {
-            if (cancelTimer != null) {
-                cancelTimer.cancel();
-                cancelTimer = null;
+            // Only this task's own timer: a timer completing its task late must not cancel the timer of the
+            // task that was cancelled next
+            if (runningLongTask.cancelTimer != null) {
+                runningLongTask.cancelTimer.cancel();
             }
             if (currentTask == runningLongTask) {
                 currentTask = null;
@@ -380,6 +383,8 @@ public final class LongTaskExecutor {
         private final LongTaskErrorHandler errorHandler;
         private final AtomicBoolean finishClaimed = new AtomicBoolean();
         private volatile Future<V> future;
+        // Guarded by the executor's monitor, set at most once (see cancelTask())
+        private Timer cancelTimer;
         private ProgressTicket progress;
 
         public RunningLongTask(LongTask task, Runnable runnable, String taskName, LongTaskErrorHandler errorHandler) {
