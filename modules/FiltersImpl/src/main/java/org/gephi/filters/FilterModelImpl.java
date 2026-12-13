@@ -308,12 +308,19 @@ public class FilterModelImpl implements FilterModel, Model {
         if (previousResult != currentResult) {
             fireChangeEvent();
         }
-        if (currentResult != null && autoRefresh) {
-            autoRefreshor.setEnable(true);
-        } else if (currentResult == null && autoRefresh) {
-            autoRefreshor.setEnable(false);
-        }
         return previousResult;
+    }
+
+    /**
+     * Enables the auto-refresh observer when auto-refresh is on and there is a current result, and disables it
+     * otherwise. Call it after {@link #setCurrentResult(GraphView)}, holding neither the model's lock nor the graph's,
+     * as creating the observer takes the graph's write lock. The result is read under the refreshor's lock, so a
+     * result cleared meanwhile leaves the observer disabled.
+     */
+    public void updateAutoRefresh() {
+        synchronized (autoRefreshor) {
+            autoRefreshor.setEnable(autoRefresh && currentResult.get() != null);
+        }
     }
 
     public GraphModel getGraphModel() {
