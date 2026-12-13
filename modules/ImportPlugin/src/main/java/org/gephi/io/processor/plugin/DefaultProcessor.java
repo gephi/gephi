@@ -197,6 +197,14 @@ public class DefaultProcessor extends AbstractProcessor {
 
             Edge edge = graph.getEdge(source, target, edgeType);
 
+            if (edge != null && edge.isDirected() != createDirected &&
+                edgesMergeStrategy != EdgeMergeStrategy.NO_MERGE) {
+                //Never merge into an edge of the other directedness: the lookup finds a directed edge for only one
+                //of the two orders of an undirected row's ends, so the row would be merged or skipped depending on
+                //how the file lists it. Report it as incompatible below, as when the edge is found the other way
+                edge = null;
+            }
+
             if (edge != null && edgesMergeStrategy == EdgeMergeStrategy.NO_MERGE) {
                 //Undirected and directed edges are incompatible, check for them or we could get an exception:
                 final Edge incompatibleEdge = findIncompatibleEdge(graph, source, target, createDirected, edgeType);
