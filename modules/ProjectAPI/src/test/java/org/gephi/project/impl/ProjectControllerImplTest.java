@@ -280,6 +280,38 @@ public class ProjectControllerImplTest {
     }
 
     @Test
+    public void testOpenDeletedWorkspaceIsIgnored() {
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        Workspace originalWorkspace = pc.getCurrentWorkspace();
+        Workspace deleted = pc.newWorkspace(project);
+        pc.deleteWorkspace(deleted);
+        pc.addWorkspaceListener(workspaceListener);
+
+        pc.openWorkspace(deleted);
+
+        Assert.assertSame(originalWorkspace, pc.getCurrentWorkspace());
+        Assert.assertTrue(originalWorkspace.isOpen());
+        Mockito.verify(workspaceListener, Mockito.never()).select(deleted);
+    }
+
+    @Test
+    public void testOpenWorkspaceOfClosedProjectIsIgnored() {
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        pc.newProject();
+        Workspace closedProjectWorkspace = pc.getCurrentWorkspace();
+        Project project = pc.newProject();
+        Workspace currentWorkspace = pc.getCurrentWorkspace();
+        pc.addWorkspaceListener(workspaceListener);
+
+        pc.openWorkspace(closedProjectWorkspace);
+
+        Assert.assertSame(currentWorkspace, pc.getCurrentWorkspace());
+        Assert.assertTrue(project.getWorkspaces().contains(pc.getCurrentWorkspace()));
+        Mockito.verify(workspaceListener, Mockito.never()).select(closedProjectWorkspace);
+    }
+
+    @Test
     public void testCloseWorkspace() {
         ProjectControllerImpl pc = new ProjectControllerImpl();
         pc.newProject();
