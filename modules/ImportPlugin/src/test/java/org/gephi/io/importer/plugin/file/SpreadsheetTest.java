@@ -58,14 +58,11 @@ import java.util.Set;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.gephi.graph.api.Edge;
 import org.gephi.graph.api.GraphController;
-import org.gephi.graph.api.GraphModel;
 import org.gephi.graph.api.TimeFormat;
 import org.gephi.graph.api.TimeRepresentation;
 import org.gephi.graph.api.types.IntervalLongMap;
 import org.gephi.graph.api.types.IntervalSet;
-import org.gephi.graph.api.types.TimestampSet;
 import org.gephi.io.exporter.plugin.ExporterSpreadsheet;
 import org.gephi.io.importer.api.Container;
 import org.gephi.io.importer.api.EdgeDirectionDefault;
@@ -304,6 +301,7 @@ public class SpreadsheetTest {
         ImporterSpreadsheetCSV importer = new ImporterSpreadsheetCSV();
 
         importer.setFile(file);
+        importer.setTimeZone(ZoneId.of("America/New_York"));
 
         Assert.assertEquals(importer.getCharset(), StandardCharsets.UTF_8);
         Assert.assertEquals(importer.getFieldDelimiter(), ' ');
@@ -330,6 +328,7 @@ public class SpreadsheetTest {
         ImporterSpreadsheetCSV importer = new ImporterSpreadsheetCSV();
 
         importer.setFile(file);
+        importer.setTimeZone(ZoneId.of("America/New_York"));
 
         Assert.assertEquals(importer.getCharset(), StandardCharsets.UTF_8);
         Assert.assertEquals(importer.getFieldDelimiter(), ' ');
@@ -346,47 +345,6 @@ public class SpreadsheetTest {
         graphController.getGraphModel().setTimeFormat(TimeFormat.DATE);
 
         checkEdgesSpreadsheet();
-    }
-
-    @Test
-    public void testTimesetTimestampsKeepTheirDatesWestOfUtc() throws IOException {
-        Edge edge = importFredToAliceInNewYork("edges_table_with_timeset_timestamps.csv");
-        GraphModel graphModel = graphController.getGraphModel();
-        TimestampSet timeset = (TimestampSet) edge.getAttribute("timeset");
-        Assert.assertEquals("<[2016-02-03, 2016-02-05]>",
-            timeset.toString(TimeFormat.DATE, graphModel.getTimeZone()));
-    }
-
-    @Test
-    public void testTimesetIntervalsKeepTheirDatesWestOfUtc() throws IOException {
-        Edge edge = importFredToAliceInNewYork("edges_table_with_timeset_intervals.csv");
-        GraphModel graphModel = graphController.getGraphModel();
-        IntervalSet timeset = (IntervalSet) edge.getAttribute("timeset");
-        Assert.assertEquals("<[2016-02-03, 2016-02-04]; [2016-02-05, 2016-02-08]>",
-            timeset.toString(TimeFormat.DATE, graphModel.getTimeZone()));
-    }
-
-    /**
-     * Imports one of the timeset edge tables with the importer's time zone set to America/New_York, whatever the
-     * machine's zone, and returns the Fred to Alice edge.
-     */
-    private Edge importFredToAliceInNewYork(String resource) throws IOException {
-        File file = FileUtil.archiveOrDirForURL(
-            SpreadsheetTest.class.getResource("/org/gephi/io/importer/plugin/file/spreadsheet/" + resource));
-        ImporterSpreadsheetCSV importer = new ImporterSpreadsheetCSV();
-        importer.setFile(file);
-        importer.setTimeZone(ZoneId.of("America/New_York"));
-
-        Container container = importController.importFile(file, importer);
-        Assert.assertNotNull(container);
-        importController.process(container, new DefaultProcessor(), null);
-
-        GraphModel graphModel = graphController.getGraphModel();
-        Assert.assertEquals(ZoneId.of("America/New_York"), graphModel.getTimeZone());
-        Edge edge = graphModel.getDirectedGraph()
-            .getEdge(graphModel.getGraph().getNode("Fred"), graphModel.getGraph().getNode("Alice"));
-        Assert.assertNotNull(edge);
-        return edge;
     }
 
     @Test
