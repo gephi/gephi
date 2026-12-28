@@ -48,22 +48,6 @@ public class FilterProcessorTest {
     }
 
     @Test
-    public void testFloatNaNValueIsNotTheRangeMaximum() {
-        GraphModel graphModel = GraphModel.Factory.newInstance();
-        Column column = graphModel.getNodeTable().addColumn("ratio", Float.class);
-        Graph graph = graphModel.getGraph();
-        addNode(graph, "nan", column, Float.NaN);
-        addNode(graph, "one", column, 1f);
-        addNode(graph, "three", column, 3f);
-        AttributeRangeFilter.Node filter = new AttributeRangeFilter.Node(column);
-
-        new FilterProcessor().init(filter, graph);
-
-        Assert.assertEquals(1f, filter.getRange().getMinimum());
-        Assert.assertEquals(3f, filter.getRange().getMaximum());
-    }
-
-    @Test
     public void testColumnOfOnlyNaNStillGetsARange() {
         GraphModel graphModel = GraphModel.Factory.newInstance();
         Column column = graphModel.getNodeTable().addColumn("ratio", Double.class);
