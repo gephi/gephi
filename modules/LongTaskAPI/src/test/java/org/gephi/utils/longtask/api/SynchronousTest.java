@@ -268,6 +268,24 @@ public class SynchronousTest {
         Mockito.verify(longTask).cancel();
     }
 
+    @Test(timeout = 30000)
+    public void testSynchronousCancelInterruptsTaskThread() {
+        LongTaskExecutor executorWithInterruption = new LongTaskExecutor(false, "", 1);
+        AtomicBoolean interrupted = new AtomicBoolean();
+        Mockito.doAnswer(invocation -> {
+            // The task ignores the cancel request, so after 1 s its thread is interrupted, not the timer's
+            executorWithInterruption.cancel();
+            try {
+                Thread.sleep(10000);
+            } catch (InterruptedException e) {
+                interrupted.set(true);
+            }
+            return null;
+        }).when(runnable).run();
+        executorWithInterruption.execute(longTask, runnable);
+        Assert.assertTrue("the task thread was never interrupted", interrupted.get());
+    }
+
     public static class MockProgressTicketProvider implements ProgressTicketProvider {
 
         public MockProgressTicketProvider() {
