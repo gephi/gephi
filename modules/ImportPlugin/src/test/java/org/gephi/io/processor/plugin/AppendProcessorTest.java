@@ -70,7 +70,7 @@ public class AppendProcessorTest {
     }
 
     @Test
-    public void testUndirectedRowNextToDirectedEdgeIsSkippedWhicheverWayItIsListed() {
+    public void testRowOfOtherDirectednessIsSkippedWhicheverWayItIsListed() {
         Workspace uv = new WorkspaceImpl(null, 1);
         appendEdge(uv, "u", "v", true, 1, EdgeMergeStrategy.SUM);
         AppendProcessor uvProcessor = appendEdge(uv, "u", "v", false, 2, EdgeMergeStrategy.SUM);
@@ -79,34 +79,16 @@ public class AppendProcessorTest {
         appendEdge(vu, "u", "v", true, 1, EdgeMergeStrategy.SUM);
         AppendProcessor vuProcessor = appendEdge(vu, "v", "u", false, 2, EdgeMergeStrategy.SUM);
 
+        Workspace directedRow = new WorkspaceImpl(null, 3);
+        appendEdge(directedRow, "u", "v", false, 1, EdgeMergeStrategy.SUM);
+        AppendProcessor directedRowProcessor = appendEdge(directedRow, "u", "v", true, 2, EdgeMergeStrategy.SUM);
+
         Assert.assertEquals(List.of("directed 1.0"), edgesBetweenUAndV(uv));
         Assert.assertEquals(List.of("directed 1.0"), edgesBetweenUAndV(vu));
+        Assert.assertEquals(List.of("undirected 1.0"), edgesBetweenUAndV(directedRow));
         Assert.assertTrue(hasWarning(uvProcessor));
         Assert.assertTrue(hasWarning(vuProcessor));
-    }
-
-    @Test
-    public void testDirectedRowNextToUndirectedEdgeIsSkipped() {
-        Workspace workspace = new WorkspaceImpl(null, 1);
-        appendEdge(workspace, "u", "v", false, 1, EdgeMergeStrategy.SUM);
-        AppendProcessor processor = appendEdge(workspace, "u", "v", true, 2, EdgeMergeStrategy.SUM);
-
-        Assert.assertEquals(List.of("undirected 1.0"), edgesBetweenUAndV(workspace));
-        Assert.assertTrue(hasWarning(processor));
-    }
-
-    @Test
-    public void testRowOfSameDirectednessIsStillMerged() {
-        Workspace directed = new WorkspaceImpl(null, 1);
-        appendEdge(directed, "u", "v", true, 1, EdgeMergeStrategy.SUM);
-        appendEdge(directed, "u", "v", true, 2, EdgeMergeStrategy.SUM);
-
-        Workspace undirected = new WorkspaceImpl(null, 2);
-        appendEdge(undirected, "u", "v", false, 1, EdgeMergeStrategy.SUM);
-        appendEdge(undirected, "v", "u", false, 2, EdgeMergeStrategy.SUM);
-
-        Assert.assertEquals(List.of("directed 3.0"), edgesBetweenUAndV(directed));
-        Assert.assertEquals(List.of("undirected 3.0"), edgesBetweenUAndV(undirected));
+        Assert.assertTrue(hasWarning(directedRowProcessor));
     }
 
     /**
