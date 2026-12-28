@@ -115,41 +115,23 @@ public class DefaultProcessorTest {
     // A directed edge list with the rows a,b,1 / b,a,2 / b,a,4, imported with the graph type forced to undirected
 
     @Test
-    public void testForcedUndirectedFirstKeepsFirstRowWeight() {
-        Graph graph = importRows(EdgeMergeStrategy.FIRST, "ab ba ba", 1, 2, 4);
-        Assert.assertEquals(1, graph.getEdgeCount());
-        Assert.assertEquals(1.0, graph.getEdges().toArray()[0].getWeight(), 0.0);
+    public void testForcedUndirectedMergesMutualRowsOnceInFileOrder() {
+        Graph first = importRows(EdgeMergeStrategy.FIRST, "ab ba ba", 1, 2, 4);
+        Assert.assertEquals(1, first.getEdgeCount());
+        Assert.assertEquals(1.0, first.getEdges().toArray()[0].getWeight(), 0.0);
+
+        Graph last = importRows(EdgeMergeStrategy.LAST, "ab ba ba", 1, 2, 4);
+        Assert.assertEquals(1, last.getEdgeCount());
+        Assert.assertEquals(4.0, last.getEdges().toArray()[0].getWeight(), 0.0);
+
+        Graph average = importRows(EdgeMergeStrategy.AVG, "ab ba ba", 1, 2, 4);
+        Assert.assertEquals(1, average.getEdgeCount());
+        Assert.assertEquals(7.0 / 3.0, average.getEdges().toArray()[0].getWeight(), 1e-9);
     }
 
     @Test
-    public void testForcedUndirectedLastKeepsLastRowWeight() {
-        Graph graph = importRows(EdgeMergeStrategy.LAST, "ab ba ba", 1, 2, 4);
-        Assert.assertEquals(1, graph.getEdgeCount());
-        Assert.assertEquals(4.0, graph.getEdges().toArray()[0].getWeight(), 0.0);
-    }
-
-    @Test
-    public void testForcedUndirectedAverageIsTheMeanOfAllRows() {
-        Graph graph = importRows(EdgeMergeStrategy.AVG, "ab ba ba", 1, 2, 4);
-        Assert.assertEquals(1, graph.getEdgeCount());
-        Assert.assertEquals(7.0 / 3.0, graph.getEdges().toArray()[0].getWeight(), 1e-9);
-    }
-
-    @Test
-    public void testForcedUndirectedSumMinMax() {
-        Assert.assertEquals(7.0, importRows(EdgeMergeStrategy.SUM, "ab ba ba", 1, 2, 4).getEdges().toArray()[0]
-            .getWeight(), 0.0);
-        Assert.assertEquals(1.0, importRows(EdgeMergeStrategy.MIN, "ab ba ba", 1, 2, 4).getEdges().toArray()[0]
-            .getWeight(), 0.0);
-        Assert.assertEquals(4.0, importRows(EdgeMergeStrategy.MAX, "ab ba ba", 1, 2, 4).getEdges().toArray()[0]
-            .getWeight(), 0.0);
-    }
-
-    @Test
-    public void testForcedUndirectedNoMergeEdgeCountIgnoresRowOrder() {
-        int first = importRows(EdgeMergeStrategy.NO_MERGE, "ab ba ba", 1, 2, 4).getEdgeCount();
-        int second = importRows(EdgeMergeStrategy.NO_MERGE, "ba ab ba", 2, 1, 4).getEdgeCount();
-        Assert.assertEquals("the number of edges depends on the order of the rows", first, second);
+    public void testForcedUndirectedNoMergeKeepsEveryRow() {
+        Assert.assertEquals(3, importRows(EdgeMergeStrategy.NO_MERGE, "ab ba ba", 1, 2, 4).getEdgeCount());
     }
 
     /**

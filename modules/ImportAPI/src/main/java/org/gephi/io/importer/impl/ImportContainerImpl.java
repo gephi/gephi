@@ -817,9 +817,6 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
             ), Level.WARNING));
         }
 
-        //Directed rows are not merged here when the graph is forced undirected: every edge then counts as
-        //undirected, so the processor finds all the rows of a pair, whichever way they point, and merges them in
-        //file order with the chosen strategy (or keeps each one with "Don't merge")
         //TODO check when mixed is forced
 
         //Clean autoNode
