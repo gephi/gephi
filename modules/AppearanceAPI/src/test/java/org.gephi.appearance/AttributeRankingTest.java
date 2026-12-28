@@ -1,5 +1,6 @@
 package org.gephi.appearance;
 
+import org.gephi.appearance.api.Interpolator;
 import org.gephi.graph.GraphGenerator;
 import org.gephi.graph.api.Column;
 import org.gephi.graph.api.Configuration;
@@ -81,5 +82,27 @@ public class AttributeRankingTest {
         Node n1 = graph.getNode(GraphGenerator.FIRST_NODE);
 
         Assert.assertEquals(GraphGenerator.TIMESTAMP_DOUBLE_COLUMN_VALUES[0][0], p.getValue(n1, graph));
+    }
+
+    @Test
+    public void testColumnOfZerosWithNegativeZeroIsNotNaN() {
+        Graph graph = GraphGenerator.build().generateTinyGraph().getGraph();
+        Column column = graph.getModel().getNodeTable().addColumn("score", Double.class);
+        Node n1 = graph.getNode(GraphGenerator.FIRST_NODE);
+        Node n2 = graph.getNode(GraphGenerator.SECOND_NODE);
+        n1.setAttribute(column, -0.0);
+        n2.setAttribute(column, 0.0);
+        AttributeRankingImpl attributeRanking = new AttributeRankingImpl(column);
+
+        Assert.assertEquals(1f, attributeRanking.getNormalizedValue(n1, graph), 0);
+        Assert.assertEquals(1f, attributeRanking.getNormalizedValue(n2, graph), 0);
+    }
+
+    @Test
+    public void testNormalizeWithSignedZeroBounds() {
+        AttributeRankingImpl attributeRanking = new AttributeRankingImpl(null);
+
+        Assert.assertEquals(1f, attributeRanking.normalize(0.0, Interpolator.LINEAR, -0.0, 0.0), 0);
+        Assert.assertEquals(1f, attributeRanking.normalize(-0.0f, Interpolator.LINEAR, -0.0f, 0.0f), 0);
     }
 }
