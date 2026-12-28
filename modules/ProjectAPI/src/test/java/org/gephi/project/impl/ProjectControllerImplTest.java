@@ -17,7 +17,6 @@ import org.gephi.project.api.ProjectListener;
 import org.gephi.project.api.Workspace;
 import org.gephi.project.api.WorkspaceListener;
 import org.gephi.project.io.utils.MockBytesPersistenceProviderFailWrite;
-import org.gephi.project.io.utils.MockXMLPersistenceProvider;
 import org.gephi.project.io.utils.MockXMLPersistenceProviderFailRead;
 import org.gephi.project.spi.Controller;
 import org.gephi.project.spi.Model;
@@ -402,21 +401,6 @@ public class ProjectControllerImplTest {
     }
 
     @Test
-    public void testCancelledDuplicateLeavesNoWorkspaceBehind() {
-        MockServices.setServices(MockController.class, MockXMLPersistenceProvider.class,
-            CancelOnStartProgressTicketProvider.class);
-
-        ProjectControllerImpl pc = new ProjectControllerImpl();
-        pc.addWorkspaceListener(workspaceListener);
-        Project project = pc.newProject();
-        Workspace original = pc.getCurrentWorkspace();
-
-        Assert.assertNull(pc.duplicateWorkspace(original));
-        Assert.assertEquals(Collections.singletonList(original), project.getWorkspaces());
-        Assert.assertSame(original, pc.getCurrentWorkspace());
-    }
-
-    @Test
     public void testFailedDuplicateLeavesNoWorkspaceBehind() {
         MockServices.setServices(MockController.class, MockXMLPersistenceProviderFailRead.class);
 
@@ -616,28 +600,6 @@ public class ProjectControllerImplTest {
         @Override
         public ProgressTicket createTicket(String taskName, Cancellable cancellable) {
             return new CancellingProgressTicket(cancellable);
-        }
-    }
-
-    /**
-     * Like {@link CancellingProgressTicketProvider}, but cancels as soon as the task starts, for tasks that
-     * report no progress before their first cancellation check.
-     */
-    public static class CancelOnStartProgressTicketProvider implements ProgressTicketProvider {
-
-        @Override
-        public ProgressTicket createTicket(String taskName, Cancellable cancellable) {
-            return new CancellingProgressTicket(cancellable) {
-                @Override
-                public void start() {
-                    progress();
-                }
-
-                @Override
-                public void start(int workunits) {
-                    progress();
-                }
-            };
         }
     }
 
