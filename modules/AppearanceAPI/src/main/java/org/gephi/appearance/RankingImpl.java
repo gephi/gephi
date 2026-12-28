@@ -74,7 +74,8 @@ public abstract class RankingImpl implements Ranking {
 
     @Override
     public float normalize(Number value, Interpolator interpolator, Number minValue, Number maxValue) {
-        if (minValue.equals(maxValue)) {
+        // Compared as doubles: equals() tells -0.0 from 0.0, which would divide zero by zero
+        if (minValue.doubleValue() == maxValue.doubleValue()) {
             return 1f;
         }
         float normalizedValue =
