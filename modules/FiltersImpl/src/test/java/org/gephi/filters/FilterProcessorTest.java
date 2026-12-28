@@ -6,6 +6,8 @@ import org.gephi.graph.GraphGenerator;
 import org.gephi.graph.api.Column;
 import org.gephi.graph.api.Graph;
 import org.gephi.graph.api.GraphModel;
+import org.gephi.graph.api.Node;
+import org.junit.Assert;
 import org.junit.Test;
 
 public class FilterProcessorTest {
@@ -22,5 +24,47 @@ public class FilterProcessorTest {
         filter.getRangeProperty().setValue(new Range(0L, 100L));
 
         new FilterProcessor().init(filter, graph);
+    }
+
+    @Test
+    public void testNaNValueIsNotTheRangeMaximum() {
+        GraphModel graphModel = GraphModel.Factory.newInstance();
+        Column column = graphModel.getNodeTable().addColumn("ratio", Double.class);
+        Graph graph = graphModel.getGraph();
+        Node one = addNode(graph, "one", column, 1.0);
+        Node nan = addNode(graph, "nan", column, Double.NaN);
+        Node three = addNode(graph, "three", column, 3.0);
+        AttributeRangeFilter.Node filter = new AttributeRangeFilter.Node(column);
+
+        new FilterProcessor().init(filter, graph);
+
+        Range range = filter.getRange();
+        Assert.assertEquals(1.0, range.getMinimum());
+        Assert.assertEquals(3.0, range.getMaximum());
+        Assert.assertEquals(3.0, range.getUpperBound());
+        Assert.assertTrue(filter.evaluate(graph, one));
+        Assert.assertTrue(filter.evaluate(graph, three));
+        Assert.assertFalse(filter.evaluate(graph, nan));
+    }
+
+    @Test
+    public void testColumnOfOnlyNaNStillGetsARange() {
+        GraphModel graphModel = GraphModel.Factory.newInstance();
+        Column column = graphModel.getNodeTable().addColumn("ratio", Double.class);
+        Graph graph = graphModel.getGraph();
+        Node nan = addNode(graph, "nan", column, Double.NaN);
+        AttributeRangeFilter.Node filter = new AttributeRangeFilter.Node(column);
+
+        new FilterProcessor().init(filter, graph);
+
+        Assert.assertNotNull(filter.getRange());
+        Assert.assertTrue(filter.evaluate(graph, nan));
+    }
+
+    private static Node addNode(Graph graph, String id, Column column, Object value) {
+        Node node = graph.getModel().factory().newNode(id);
+        node.setAttribute(column, value);
+        graph.addNode(node);
+        return node;
     }
 }
