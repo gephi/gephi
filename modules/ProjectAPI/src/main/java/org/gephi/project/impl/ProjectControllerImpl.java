@@ -401,8 +401,15 @@ public class ProjectControllerImpl implements ProjectController {
     public void openWorkspace(Workspace workspace) {
         warnIfEventDispatchThread("openWorkspace");
         synchronized (this) {
+            ProjectImpl project = getCurrentProject();
+            if (project == null || !project.getWorkspaces().contains(workspace)) {
+                // Requests are queued, so one can arrive after its workspace was deleted or its project closed
+                LOGGER.log(Level.INFO, "Ignored openWorkspace() for a workspace that isn''t in the current project: {0}",
+                    workspace);
+                return;
+            }
             closeCurrentWorkspace();
-            getCurrentProject().setCurrentWorkspace(workspace);
+            project.setCurrentWorkspace(workspace);
 
             //Event
             fireWorkspaceEvent(EventType.SELECT, workspace);
