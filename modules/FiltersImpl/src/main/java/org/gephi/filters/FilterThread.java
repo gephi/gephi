@@ -193,7 +193,7 @@ public class FilterThread extends Thread {
                 //The controller stops this thread holding the model's lock before it clears or replaces the result
                 if (running) {
                     graphModel.setVisibleView(view);
-                    previousResult = model.setCurrentResult(view);
+                    previousResult = model.swapCurrentResult(view);
                     applied = true;
                 }
             }
@@ -204,6 +204,7 @@ public class FilterThread extends Thread {
             graphModel.destroyView(view);
             return;
         }
+        model.fireChangeEvent();
         model.updateAutoRefresh();
         if (previousResult != null) {
             graphModel.destroyView(previousResult);
@@ -229,7 +230,7 @@ public class FilterThread extends Thread {
                     visController.selectNodes(nodes);
                     visController.selectEdges(edges);
                 }
-                previousResult = model.setCurrentResult(view);
+                previousResult = model.swapCurrentResult(view);
                 applied = true;
             }
         }
@@ -237,6 +238,7 @@ public class FilterThread extends Thread {
             graphModel.destroyView(view);
             return;
         }
+        model.fireChangeEvent();
         model.updateAutoRefresh();
         if (previousResult != null) {
             graphModel.destroyView(previousResult);

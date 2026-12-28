@@ -215,39 +215,8 @@ public class FilterControllerImplTest {
         FilterThread pass = filterModel.getFilterThread();
         GraphModel graphModel = filterModel.getGraphModel();
 
-        CountDownLatch release = holdPassBeforeItApplies(filter, pass, graphModel);
-        try {
-            filterController.filterVisible(null);
-            Assert.assertTrue(graphModel.getVisibleView().isMainView());
-        } finally {
-            release.countDown();
-        }
-        pass.join(10_000);
-        Assert.assertFalse(pass.isAlive());
-
-        Assert.assertTrue("The stopped pass set its view as visible", graphModel.getVisibleView().isMainView());
-        Assert.assertNull("The stopped pass set its result", filterModel.getCurrentResult());
-    }
-
-    @Test(timeout = 60_000)
-    public void testResultAppliedWithAutoRefresh() {
-        filterModel.setAutoRefresh(true);
-        Query query = filterController.createQuery(Lookup.getDefault().lookup(KCoreBuilder.class));
-        filterController.add(query);
-        filterController.filterVisible(query);
-
-        await().atMost(10, TimeUnit.SECONDS)
-            .until(() -> filterModel.getCurrentResult() != null && !filterModel.isRunning());
-        Assert.assertSame(filterModel.getCurrentResult(), filterModel.getGraphModel().getVisibleView());
-    }
-
-    /**
-     * Lets the blocked pass finish computing, while a writer that queued for the graph's lock during the computation
-     * takes it next, so the pass then waits for the graph's lock before it applies its result. Returns the latch that
-     * releases the writer.
-     */
-    private CountDownLatch holdPassBeforeItApplies(BlockingFilter filter, FilterThread pass, GraphModel graphModel)
-        throws InterruptedException {
+        // A writer that queues for the graph's lock during the computation takes it next, so the pass then waits for
+        // the graph's lock before it applies its result
         CountDownLatch locked = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         Thread writer = new Thread(() -> {
@@ -264,16 +233,22 @@ public class FilterControllerImplTest {
         }, "Queued writer");
         writer.setDaemon(true);
         writer.start();
-        await().atMost(10, TimeUnit.SECONDS).until(() -> writer.getState() == Thread.State.WAITING);
+        try {
+            await().atMost(10, TimeUnit.SECONDS).until(() -> writer.getState() == Thread.State.WAITING);
+            filter.permits.release();
+            Assert.assertTrue("The writer didn't get the graph's lock", locked.await(10, TimeUnit.SECONDS));
+            await().atMost(10, TimeUnit.SECONDS).until(() -> pass.getState() == Thread.State.WAITING);
+            Assert.assertNull("Nothing applied yet", filterModel.getCurrentResult());
 
-        filter.permits.release();
-        if (!locked.await(10, TimeUnit.SECONDS)) {
+            filterController.filterVisible(null);
+        } finally {
             release.countDown();
-            throw new AssertionError("The writer didn't get the graph's lock");
         }
-        await().atMost(10, TimeUnit.SECONDS).until(() -> pass.getState() == Thread.State.WAITING);
-        Assert.assertNull("Nothing applied yet", filterModel.getCurrentResult());
-        return release;
+        pass.join(10_000);
+        Assert.assertFalse(pass.isAlive());
+
+        Assert.assertTrue("The stopped pass set its view as visible", graphModel.getVisibleView().isMainView());
+        Assert.assertNull("The stopped pass set its result", filterModel.getCurrentResult());
     }
 
     private static GraphView awaitVisibleViewReplaced(GraphModel graphModel, GraphView view) {

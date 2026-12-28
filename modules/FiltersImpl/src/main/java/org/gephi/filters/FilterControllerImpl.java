@@ -132,7 +132,10 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
                         if (filterThread != null) {
                             filterThread.setRunning(false);
                         }
-                        previousResult = m.setCurrentResult(null);
+                        previousResult = m.swapCurrentResult(null);
+                    }
+                    if (previousResult != null) {
+                        m.fireChangeEvent();
                     }
                     m.updateAutoRefresh();
                     if (previousResult != null && m.getGraphModel() != null) {
@@ -290,12 +293,17 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
                 filterThread.setRootQuery((AbstractQueryImpl) query);
                 filterThread.start();
             } else {
-                model.getGraphModel().setVisibleView(null);
-                previousResult = model.setCurrentResult(null);
+                previousResult = model.swapCurrentResult(null);
             }
         }
-        model.updateAutoRefresh();
-        destroyLater(model.getGraphModel(), previousResult);
+        if (query == null) {
+            model.getGraphModel().setVisibleView(null);
+            if (previousResult != null) {
+                model.fireChangeEvent();
+            }
+            model.updateAutoRefresh();
+            destroyLater(model.getGraphModel(), previousResult);
+        }
         fireIfStoppedWhileRunning(model, currentThread);
     }
 
@@ -347,8 +355,7 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
                 model.setFilterThread(null);
             }
 
-            model.getGraphModel().setVisibleView(null);
-            previousResult = model.setCurrentResult(null);
+            previousResult = model.swapCurrentResult(null);
 
             if (query != null) {
                 FilterThread filterThread = new FilterThread(model, (AbstractQueryImpl) query);
@@ -356,6 +363,10 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
                 filterThread.setRootQuery((AbstractQueryImpl) query);
                 filterThread.start();
             }
+        }
+        model.getGraphModel().setVisibleView(null);
+        if (previousResult != null) {
+            model.fireChangeEvent();
         }
         model.updateAutoRefresh();
         destroyLater(model.getGraphModel(), previousResult);

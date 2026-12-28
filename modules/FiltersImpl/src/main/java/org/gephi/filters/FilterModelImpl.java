@@ -304,11 +304,20 @@ public class FilterModelImpl implements FilterModel, Model {
      * to a single caller.
      */
     public GraphView setCurrentResult(GraphView currentResult) {
-        GraphView previousResult = this.currentResult.getAndSet(currentResult);
+        GraphView previousResult = swapCurrentResult(currentResult);
         if (previousResult != currentResult) {
             fireChangeEvent();
         }
         return previousResult;
+    }
+
+    /**
+     * Same as {@link #setCurrentResult(GraphView)}, without firing the change event. For callers holding the model's
+     * lock or the graph's, which fire it with {@link #fireChangeEvent()} once released, as listeners may take the
+     * graph's lock or wait for the EDT.
+     */
+    GraphView swapCurrentResult(GraphView currentResult) {
+        return this.currentResult.getAndSet(currentResult);
     }
 
     /**
