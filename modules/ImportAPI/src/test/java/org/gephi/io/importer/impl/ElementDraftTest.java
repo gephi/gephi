@@ -1,9 +1,13 @@
 package org.gephi.io.importer.impl;
 
 import java.awt.Color;
+import java.time.ZoneId;
 import java.util.Iterator;
 import org.gephi.graph.api.Interval;
+import org.gephi.graph.api.TimeRepresentation;
+import org.gephi.graph.api.types.IntervalSet;
 import org.gephi.graph.api.types.IntervalStringMap;
+import org.gephi.graph.api.types.TimestampSet;
 import org.gephi.graph.api.types.TimestampStringMap;
 import org.gephi.io.importer.api.Issue;
 import org.gephi.io.importer.api.Report;
@@ -148,30 +152,40 @@ public class ElementDraftTest {
         Utils.assertContainerIssues(edge.container.getReport(), Issue.Level.SEVERE, "unknown");
     }
 
+    private static final double NEW_YORK_2020_01_01 = 1577854800000.0;
+    private static final double NEW_YORK_2020_01_02 = 1577941200000.0;
+
     @Test
     public void testAddIntervalsUsesContainerTimeZone() {
         ImportContainerImpl container = new ImportContainerImpl();
-        container.setTimeRepresentation(org.gephi.graph.api.TimeRepresentation.INTERVAL);
-        container.setTimeZone(java.time.ZoneId.of("America/New_York"));
+        container.setTimeRepresentation(TimeRepresentation.INTERVAL);
+        container.setTimeZone(ZoneId.of("America/New_York"));
         EdgeDraftImpl edge = new EdgeDraftImpl(container, "0");
         edge.addIntervals("<[2020-01-01, 2020-01-02]>");
-        double start = org.gephi.graph.api.AttributeUtils.parseDateTime("2020-01-01", container.getTimeZone());
-        double end = org.gephi.graph.api.AttributeUtils.parseDateTime("2020-01-02", container.getTimeZone());
-        org.gephi.graph.api.types.IntervalSet expected = new org.gephi.graph.api.types.IntervalSet(new double[] {start, end});
-        Assert.assertEquals(expected, edge.timeSet);
+        Assert.assertEquals(new IntervalSet(new double[] {NEW_YORK_2020_01_01, NEW_YORK_2020_01_02}), edge.timeSet);
     }
 
     @Test
     public void testAddTimestampsUsesContainerTimeZone() {
         ImportContainerImpl container = new ImportContainerImpl();
-        container.setTimeRepresentation(org.gephi.graph.api.TimeRepresentation.TIMESTAMP);
-        container.setTimeZone(java.time.ZoneId.of("America/New_York"));
+        container.setTimeRepresentation(TimeRepresentation.TIMESTAMP);
+        container.setTimeZone(ZoneId.of("America/New_York"));
         EdgeDraftImpl edge = new EdgeDraftImpl(container, "0");
         edge.addTimestamps("[2020-01-01]");
-        double t = org.gephi.graph.api.AttributeUtils.parseDateTime("2020-01-01", container.getTimeZone());
-        org.gephi.graph.api.types.TimestampSet expected = new org.gephi.graph.api.types.TimestampSet();
-        expected.add(t);
+        TimestampSet expected = new TimestampSet();
+        expected.add(NEW_YORK_2020_01_01);
         Assert.assertEquals(expected, edge.timeSet);
     }
 
+    @Test
+    public void testParseAndSetValueDateUsesContainerTimeZone() {
+        ImportContainerImpl container = new ImportContainerImpl();
+        container.setTimeZone(ZoneId.of("America/New_York"));
+        EdgeDraftImpl edge = new EdgeDraftImpl(container, "0");
+        container.addEdgeColumn("when", TimestampSet.class);
+        edge.parseAndSetValue("when", "[2020-01-01]");
+        TimestampSet expected = new TimestampSet();
+        expected.add(NEW_YORK_2020_01_01);
+        Assert.assertEquals(expected, edge.getValue("when"));
+    }
 }
