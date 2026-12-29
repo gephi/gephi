@@ -47,6 +47,9 @@ import java.io.IOException;
 import java.io.LineNumberReader;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.gephi.io.importer.api.ContainerLoader;
 import org.gephi.io.importer.api.EdgeDirection;
 import org.gephi.io.importer.api.EdgeDirectionDefault;
@@ -64,6 +67,10 @@ import org.openide.util.NbBundle;
 //Inspired from infovis.graph.io;
 //Original author Jean-Daniel Fekete
 public class ImporterGML implements FileImporter, LongTask {
+
+    //Character entities, the way GML writes quotes, ampersands and non-ASCII characters in strings
+    private static final Pattern ENTITY =
+        Pattern.compile("&(?:#(\\d{1,7})|#[xX](\\p{XDigit}{1,6})|(quot|amp|lt|gt|apos));");
 
     //Architecture
     private Reader reader;
@@ -121,7 +128,7 @@ public class ImporterGML implements FileImporter, LongTask {
             t = (char) reader.read();
             if (readString) {
                 if (t == '"') {
-                    list.add(stringBuffer);
+                    list.add(decodeEntities(stringBuffer));
                     stringBuffer = "";
                     readString = false;
                 } else {
@@ -163,6 +170,30 @@ public class ImporterGML implements FileImporter, LongTask {
             }
         }
         return list;
+    }
+
+    private static String decodeEntities(String str) {
+        return ENTITY.matcher(str).replaceAll(match -> Matcher.quoteReplacement(decodeEntity(match)));
+    }
+
+    private static String decodeEntity(MatchResult entity) {
+        if (entity.group(3) != null) {
+            switch (entity.group(3)) {
+                case "quot":
+                    return "\"";
+                case "amp":
+                    return "&";
+                case "lt":
+                    return "<";
+                case "gt":
+                    return ">";
+                default:
+                    return "'";
+            }
+        }
+        int codePoint = entity.group(1) != null ? Integer.parseInt(entity.group(1)) :
+            Integer.parseInt(entity.group(2), 16);
+        return Character.isValidCodePoint(codePoint) ? Character.toString(codePoint) : entity.group();
     }
 
     private boolean parseGraph(ArrayList list) {
