@@ -59,6 +59,8 @@ public class EdgeDraftImpl extends ElementDraftImpl implements EdgeDraft {
     private double weight = 1.0;
     private Object type;
     private EdgeDirection direction;
+    //How the container counted and keyed the edge when it was added
+    private boolean addedAsDirected;
 
     public EdgeDraftImpl(ImportContainerImpl container, String id) {
         super(container, id);
@@ -111,6 +113,14 @@ public class EdgeDraftImpl extends ElementDraftImpl implements EdgeDraft {
     @Override
     public EdgeDirection getDirection() {
         return direction;
+    }
+
+    boolean isAddedAsDirected() {
+        return addedAsDirected;
+    }
+
+    void setAddedAsDirected(boolean addedAsDirected) {
+        this.addedAsDirected = addedAsDirected;
     }
 
     @Override

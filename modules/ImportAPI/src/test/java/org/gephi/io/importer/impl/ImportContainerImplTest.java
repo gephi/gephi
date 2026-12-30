@@ -174,6 +174,28 @@ public class ImportContainerImplTest {
         Assert.assertTrue(importContainer.verify());
     }
 
+    // Edges are keyed with the edge default in force when they are added. Switching to
+    // undirected before closeLoader() must not make removeEdge() look up a missing key.
+    @Test
+    public void testRemoveEdgeAfterSwitchingEdgeDefaultToUndirected() {
+        ImportContainerImpl importContainer = new ImportContainerImpl();
+        importContainer.setAllowAutoNode(true);
+
+        NodeDraft node1 = importContainer.factory().newNodeDraft("1");
+        importContainer.addNode(node1);
+        EdgeDraft edge = importContainer.factory().newEdgeDraft("10");
+        edge.setDirection(EdgeDirection.DIRECTED);
+        edge.setSource(node1);
+        edge.setTarget(importContainer.getNode("2"));
+        importContainer.addEdge(edge);
+
+        importContainer.setEdgeDefault(EdgeDirectionDefault.UNDIRECTED);
+        importContainer.setAllowAutoNode(false);
+        importContainer.closeLoader();
+
+        Assert.assertFalse(importContainer.getEdges().iterator().hasNext());
+    }
+
     // Bug fix: edgeExists(String, String) was calling getNode() which auto-creates
     // nodes when allowAutoNode is true, corrupting the container as a side-effect.
     @Test
