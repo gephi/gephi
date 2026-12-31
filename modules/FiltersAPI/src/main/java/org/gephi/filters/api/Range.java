@@ -114,8 +114,22 @@ public final class Range {
     }
 
     public boolean isInRange(Number value) {
-        return ((Comparable) lowerNumber).compareTo(value) <= (leftInclusive ? 0 : -1)
-            && ((Comparable) upperNumber).compareTo(value) >= (rightInclusive ? 0 : 1);
+        // compareTo() orders -0.0 below 0.0, so a zero bound would leave out the other zero
+        Number lower = withoutNegativeZero(lowerNumber);
+        Number upper = withoutNegativeZero(upperNumber);
+        value = withoutNegativeZero(value);
+        return ((Comparable) lower).compareTo(value) <= (leftInclusive ? 0 : -1)
+            && ((Comparable) upper).compareTo(value) >= (rightInclusive ? 0 : 1);
+    }
+
+    private static Number withoutNegativeZero(Number number) {
+        if (number instanceof Double && number.doubleValue() == 0.0) {
+            return 0.0;
+        }
+        if (number instanceof Float && number.floatValue() == 0f) {
+            return 0f;
+        }
+        return number;
     }
 
     public Double getLowerDouble() {

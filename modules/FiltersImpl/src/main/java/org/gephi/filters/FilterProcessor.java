@@ -242,8 +242,17 @@ public class FilterProcessor {
             Number max = null;
             if (values != null) {
                 for (Number n : values) {
+                    //compareTo ranks NaN above every number, so a single NaN would become the maximum
+                    if (isNaN(n)) {
+                        continue;
+                    }
                     min = min == null ? n : comparator.min(min, n);
                     max = max == null ? n : comparator.max(max, n);
+                }
+                if (min == null && values.length > 0) {
+                    //Only NaN values: keep the [NaN, NaN] range rather than no range at all
+                    min = values[0];
+                    max = values[0];
                 }
             }
 
@@ -258,9 +267,14 @@ public class FilterProcessor {
             } else if (previousRange != null &&
                 (previousRange.getMinimum() == null || previousRange.getMaximum() == null)) {
                 //Opening projects
+                Number upperBound = previousRange.getUpperBound();
+                if (isNaN(upperBound)) {
+                    //Saved before NaN values were skipped above, when a NaN value became the maximum
+                    upperBound = max;
+                }
                 if (previousRange.getLowerBound().getClass().equals(min.getClass()) &&
-                    previousRange.getUpperBound().getClass().equals(max.getClass())) {
-                    newRange = new Range(previousRange.getLowerBound(), previousRange.getUpperBound(), min, max,
+                    upperBound.getClass().equals(max.getClass())) {
+                    newRange = new Range(previousRange.getLowerBound(), upperBound, min, max,
                         previousRange.isLeftInclusive(), previousRange.isRightInclusive(), values);
                 } else {
                     //The persisted bounds are a different Number type than the live values (e.g. a
@@ -304,6 +318,10 @@ public class FilterProcessor {
         }
 
         return res;
+    }
+
+    private static boolean isNaN(Number n) {
+        return (n instanceof Double && ((Double) n).isNaN()) || (n instanceof Float && ((Float) n).isNaN());
     }
 
     private static class NumberComparator implements Comparator<Number> {

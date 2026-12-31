@@ -4,6 +4,7 @@
         <nodes>
             <node id="0" label="Hello" timestamp="2012-01-12T15:00:00"/>
             <node id="1" label="Word" timestamp="2012-01-12T15:00:00+03:00"/>
+            <node id="2" label="List" timestamps="[2012-01-12T15:00:00]"/>
         </nodes>
         <edges>
             <edge id="0" source="0" target="1" />

@@ -511,7 +511,7 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
         typeClass = AttributeUtils.getStandardizedType(typeClass);
         if (column == null) {
             int index = nodeColumns.size();
-            column = new ColumnDraftImpl(key, index, dynamic, typeClass);
+            column = new ColumnDraftImpl(this, key, index, dynamic, typeClass);
             nodeColumns.put(key, column);
             if (dynamic) {
                 report.log(NbBundle
@@ -549,7 +549,7 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
         typeClass = AttributeUtils.getStandardizedType(typeClass);
         if (column == null) {
             int index = edgeColumns.size();
-            column = new ColumnDraftImpl(key, index, dynamic, typeClass);
+            column = new ColumnDraftImpl(this, key, index, dynamic, typeClass);
             edgeColumns.put(key, column);
             if (dynamic) {
                 report.log(NbBundle

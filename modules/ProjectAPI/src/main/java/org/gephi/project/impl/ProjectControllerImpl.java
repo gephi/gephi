@@ -174,7 +174,16 @@ public class ProjectControllerImpl implements ProjectController {
             fireProjectEvent(ProjectListener::lock);
             LoadTask loadTask = new LoadTask(file);
             Future<ProjectImpl> res = longTaskExecutor.execute(loadTask, () -> {
-                ProjectImpl project = loadTask.execute(getProjects());
+                ProjectImpl loaded = null;
+                try {
+                    loaded = loadTask.execute(getProjects());
+                } finally {
+                    if (loaded == null) {
+                        // Cancelled or failed: drop what was read into a listed project
+                        projects.purgeClosedProjects();
+                    }
+                }
+                ProjectImpl project = loaded;
                 // Null if cancelled
                 if (project != null) {
                     openProjectInternal(project);
@@ -401,8 +410,15 @@ public class ProjectControllerImpl implements ProjectController {
     public void openWorkspace(Workspace workspace) {
         warnIfEventDispatchThread("openWorkspace");
         synchronized (this) {
+            ProjectImpl project = getCurrentProject();
+            if (project == null || !project.getWorkspaces().contains(workspace)) {
+                // Requests are queued, so one can arrive after its workspace was deleted or its project closed
+                LOGGER.log(Level.INFO, "Ignored openWorkspace() for a workspace that isn''t in the current project: {0}",
+                    workspace);
+                return;
+            }
             closeCurrentWorkspace();
-            getCurrentProject().setCurrentWorkspace(workspace);
+            project.setCurrentWorkspace(workspace);
 
             //Event
             fireWorkspaceEvent(EventType.SELECT, workspace);
@@ -442,8 +458,25 @@ public class ProjectControllerImpl implements ProjectController {
         warnIfEventDispatchThread("duplicateWorkspace");
         synchronized (this) {
             DuplicateTask duplicateTask = new DuplicateTask(workspace);
+            WorkspaceProviderImpl workspaceProvider =
+                workspace.getProject().getLookup().lookup(WorkspaceProviderImpl.class);
             Future<WorkspaceImpl> res = longTaskExecutor.execute(duplicateTask, () -> {
-                WorkspaceImpl newWorkspace = duplicateTask.run();
+                List<Workspace> existing = Arrays.asList(workspaceProvider.getWorkspaces());
+                WorkspaceImpl duplicated = null;
+                try {
+                    duplicated = duplicateTask.run();
+                } finally {
+                    if (duplicated == null) {
+                        // The task adds the new workspace to the project before copying into it, so a
+                        // cancelled or failed duplicate leaves it there unless it is removed
+                        for (Workspace w : workspaceProvider.getWorkspaces()) {
+                            if (!existing.contains(w)) {
+                                workspaceProvider.removeWorkspace(w);
+                            }
+                        }
+                    }
+                }
+                WorkspaceImpl newWorkspace = duplicated;
                 // Null if cancelled
                 if (newWorkspace != null) {
                     newWorkspace.getLookup().lookup(WorkspaceInformationImpl.class).setName(

@@ -5,9 +5,15 @@ on:
     branches-ignore:
       - 0.11.5
       - weblate**
+  pull_request:
 
 jobs:
   build_and_test:
+    # Branches of this repository are already built on push, so pull_request only builds forks (skipping Weblate's)
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name != github.repository &&
+       !startsWith(github.head_ref, 'weblate'))
     strategy:
       matrix:
         os: [ ubuntu-latest, windows-latest, macos-latest ]

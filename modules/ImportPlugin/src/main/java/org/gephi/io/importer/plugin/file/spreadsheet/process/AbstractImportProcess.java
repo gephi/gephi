@@ -134,7 +134,8 @@ public abstract class AbstractImportProcess implements Closeable {
 
     protected Object parseValue(String value, Class type, String column) {
         try {
-            return AttributeUtils.parse(value, type);
+            //Dates are read in the importer's time zone, which the container and then the workspace take
+            return AttributeUtils.parse(value, type, generalConfig.getTimeZone());
         } catch (Exception e) {
             logError(getMessage("AbstractImportProcess.error.parseError", value, type.getSimpleName(), column));
             return null;

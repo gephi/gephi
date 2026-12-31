@@ -83,9 +83,9 @@ public abstract class ElementDraftImpl implements ElementDraft {
         this.attributes = new Object[0];
     }
 
-    private static Object parseValue(String value, Class type) {
+    private Object parseValue(String value, Class type) {
         value = value.replace("INF", "Infinity").replace("-INF", "-Infinity");
-        return AttributeUtils.parse(value, type);
+        return AttributeUtils.parse(value, type, container.getTimeZone());
     }
 
     abstract ColumnDraft getColumn(String key);
@@ -431,7 +431,7 @@ public abstract class ElementDraftImpl implements ElementDraft {
             container.getReport().logIssue(new Issue(message, Issue.Level.SEVERE));
             return;
         }
-        TimestampSet t = (TimestampSet) AttributeUtils.parse(timestamps, TimestampSet.class);
+        TimestampSet t = (TimestampSet) AttributeUtils.parse(timestamps, TimestampSet.class, container.getTimeZone());
         if (timeSet == null) {
             timeSet = t;
         } else {
@@ -474,7 +474,7 @@ public abstract class ElementDraftImpl implements ElementDraft {
             container.getReport().logIssue(new Issue(message, Issue.Level.SEVERE));
             return;
         }
-        IntervalSet s = (IntervalSet) AttributeUtils.parse(intervals, IntervalSet.class);
+        IntervalSet s = (IntervalSet) AttributeUtils.parse(intervals, IntervalSet.class, container.getTimeZone());
         if (timeSet == null) {
             timeSet = s;
         } else {

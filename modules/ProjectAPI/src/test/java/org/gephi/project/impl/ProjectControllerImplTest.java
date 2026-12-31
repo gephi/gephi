@@ -17,6 +17,7 @@ import org.gephi.project.api.ProjectListener;
 import org.gephi.project.api.Workspace;
 import org.gephi.project.api.WorkspaceListener;
 import org.gephi.project.io.utils.MockBytesPersistenceProviderFailWrite;
+import org.gephi.project.io.utils.MockXMLPersistenceProviderFailRead;
 import org.gephi.project.spi.Controller;
 import org.gephi.project.spi.Model;
 import org.gephi.utils.progress.ProgressTicket;
@@ -280,6 +281,38 @@ public class ProjectControllerImplTest {
     }
 
     @Test
+    public void testOpenDeletedWorkspaceIsIgnored() {
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        Workspace originalWorkspace = pc.getCurrentWorkspace();
+        Workspace deleted = pc.newWorkspace(project);
+        pc.deleteWorkspace(deleted);
+        pc.addWorkspaceListener(workspaceListener);
+
+        pc.openWorkspace(deleted);
+
+        Assert.assertSame(originalWorkspace, pc.getCurrentWorkspace());
+        Assert.assertTrue(originalWorkspace.isOpen());
+        Mockito.verify(workspaceListener, Mockito.never()).select(deleted);
+    }
+
+    @Test
+    public void testOpenWorkspaceOfClosedProjectIsIgnored() {
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        pc.newProject();
+        Workspace closedProjectWorkspace = pc.getCurrentWorkspace();
+        Project project = pc.newProject();
+        Workspace currentWorkspace = pc.getCurrentWorkspace();
+        pc.addWorkspaceListener(workspaceListener);
+
+        pc.openWorkspace(closedProjectWorkspace);
+
+        Assert.assertSame(currentWorkspace, pc.getCurrentWorkspace());
+        Assert.assertTrue(project.getWorkspaces().contains(pc.getCurrentWorkspace()));
+        Mockito.verify(workspaceListener, Mockito.never()).select(closedProjectWorkspace);
+    }
+
+    @Test
     public void testCloseWorkspace() {
         ProjectControllerImpl pc = new ProjectControllerImpl();
         pc.newProject();
@@ -365,6 +398,19 @@ public class ProjectControllerImplTest {
         Mockito.verify(workspaceListener).initialize(duplicate);
         Mockito.verify(workspaceListener).select(duplicate);
         Assert.assertNotNull(duplicate.getLookup().lookup(MockModel.class));
+    }
+
+    @Test
+    public void testFailedDuplicateLeavesNoWorkspaceBehind() {
+        MockServices.setServices(MockController.class, MockXMLPersistenceProviderFailRead.class);
+
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        Workspace original = pc.getCurrentWorkspace();
+
+        Assert.assertThrows(RuntimeException.class, () -> pc.duplicateWorkspace(original));
+        Assert.assertEquals(Collections.singletonList(original), project.getWorkspaces());
+        Assert.assertSame(original, pc.getCurrentWorkspace());
     }
 
     @Test
@@ -478,6 +524,43 @@ public class ProjectControllerImplTest {
 
         Assert.assertFalse("A cancelled save must not leave a file behind", file.exists());
         Mockito.verify(projectListener, Mockito.never()).saved(project);
+    }
+
+    @Test
+    public void testOpenAfterCancelledOpenShowsOnlyTheFilesWorkspaces() {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        pc.newWorkspace(project);
+        File file = new File(tempFolder.getRoot(), "recent.gephi");
+        pc.saveProject(project, file);
+        pc.closeCurrentProject();
+        // Closed, the project stays listed with its file, as in the recent projects
+        Assert.assertTrue(pc.getProjects().containsProject(project));
+
+        // Cancelled once the first workspace has been read
+        MockServices.setServices(MockController.class, CancellingProgressTicketProvider.class);
+        Assert.assertNull(pc.openProject(file));
+        Assert.assertEquals(0, project.getWorkspaces().size());
+
+        MockServices.setServices(MockController.class);
+        Project opened = pc.openProject(file);
+
+        Assert.assertEquals(2, opened.getWorkspaces().size());
+    }
+
+    @Test
+    public void testOpenCurrentProjectsFileShowsItsWorkspaces() {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        pc.newWorkspace(project);
+        File file = new File(tempFolder.getRoot(), "current.gephi");
+        pc.saveProject(project, file);
+
+        Project opened = pc.openProject(file);
+
+        Assert.assertEquals(2, opened.getWorkspaces().size());
     }
 
     public static class MockModel implements Model {
