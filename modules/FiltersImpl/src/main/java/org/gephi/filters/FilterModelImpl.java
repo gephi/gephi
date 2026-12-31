@@ -300,33 +300,45 @@ public class FilterModelImpl implements FilterModel, Model {
     }
 
     /**
-     * Sets the current result and returns the previous one. The swap is atomic, so each previous result is returned
-     * to a single caller.
+     * Stops the filter thread and replaces it with <code>next</code>, which may be null. A pass applies its result
+     * with {@link #applyResult}, under the same lock, so once this returns the stopped thread can't apply anymore.
+     * Takes no graph lock, so it doesn't wait for a graph writer, and fires nothing: call {@link #resultChanged()}
+     * after clearing the result.
+     *
+     * @return the cleared result, or null
      */
-    public GraphView setCurrentResult(GraphView currentResult) {
-        GraphView previousResult = swapCurrentResult(currentResult);
-        if (previousResult != currentResult) {
-            fireChangeEvent();
+    synchronized GraphView replaceFilterThread(FilterThread next, boolean clearResult) {
+        if (filterThread != null) {
+            filterThread.setRunning(false);
         }
-        return previousResult;
+        filterThread = next;
+        return clearResult ? currentResult.getAndSet(null) : null;
     }
 
     /**
-     * Same as {@link #setCurrentResult(GraphView)}, without firing the change event. For callers holding the model's
-     * lock or the graph's, which fire it with {@link #fireChangeEvent()} once released, as listeners may take the
-     * graph's lock or wait for the EDT.
+     * Makes <code>view</code> the current result and runs <code>show</code>, unless <code>pass</code> was stopped.
+     * Both run under the lock {@link #replaceFilterThread} stops threads under, so <code>show</code> must not wait
+     * for the graph's lock or the EDT. Fires nothing: call {@link #resultChanged()} after an applied result, holding
+     * no lock.
+     *
+     * @return the view no longer used: the previous result, or <code>view</code> itself if the pass was stopped
      */
-    GraphView swapCurrentResult(GraphView currentResult) {
-        return this.currentResult.getAndSet(currentResult);
+    synchronized GraphView applyResult(FilterThread pass, GraphView view, Runnable show) {
+        if (!pass.isRunning()) {
+            return view;
+        }
+        show.run();
+        return currentResult.getAndSet(view);
     }
 
     /**
-     * Enables the auto-refresh observer when auto-refresh is on and there is a current result, and disables it
-     * otherwise. Call it after {@link #setCurrentResult(GraphView)}, holding neither the model's lock nor the graph's,
-     * as creating the observer takes the graph's write lock. The result is read under the refreshor's lock, so a
-     * result cleared meanwhile leaves the observer disabled.
+     * Notifies listeners the result changed and enables or disables auto-refresh to match. Call it holding no lock,
+     * as listeners may take the graph's lock or wait for the EDT, and creating the auto-refresh observer takes the
+     * graph's write lock.
      */
-    public void updateAutoRefresh() {
+    void resultChanged() {
+        fireChangeEvent();
+        //Under the refreshor's lock, so a result cleared meanwhile leaves the observer disabled
         synchronized (autoRefreshor) {
             autoRefreshor.setEnable(autoRefresh && currentResult.get() != null);
         }

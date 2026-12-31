@@ -179,70 +179,43 @@ public class FilterThread extends Thread {
     }
 
     private void filter(AbstractQueryImpl query) {
-        FilterProcessor processor = new FilterProcessor();
         GraphModel graphModel = model.getGraphModel();
-        Graph result = processor.process(query, graphModel);
-        GraphView view = result.getView();
-        GraphView previousResult = null;
-        boolean applied = false;
-        //setVisibleView() takes the graph's read lock. Taking it first, outside the model's lock, means it is held
-        //again without waiting below, so a stop never waits for a graph writer
+        GraphView view = new FilterProcessor().process(query, graphModel).getView();
+        GraphView unused;
+        //setVisibleView() takes the graph's read lock: held already, it doesn't wait for a writer under the model's
+        //lock, so a stop never waits for one either
         Graph graph = graphModel.getGraph();
         graph.readLock();
         try {
-            synchronized (model) {
-                //The controller stops this thread holding the model's lock before it clears or replaces the result
-                if (running) {
-                    graphModel.setVisibleView(view);
-                    previousResult = model.swapCurrentResult(view);
-                    applied = true;
-                }
-            }
+            unused = model.applyResult(this, view, () -> graphModel.setVisibleView(view));
         } finally {
             graph.readUnlock();
         }
-        if (!applied) {
-            graphModel.destroyView(view);
-            return;
-        }
-        model.fireChangeEvent();
-        model.updateAutoRefresh();
-        if (previousResult != null) {
-            graphModel.destroyView(previousResult);
-        }
+        afterApply(view, unused);
     }
 
     private void select(AbstractQueryImpl query) {
-        FilterProcessor processor = new FilterProcessor();
-        GraphModel graphModel = model.getGraphModel();
-        Graph result = processor.process(query, graphModel);
-        GraphView view = result.getView();
+        Graph result = new FilterProcessor().process(query, model.getGraphModel());
         VisualizationController visController = Lookup.getDefault().lookup(VisualizationController.class);
-        //Read outside the model's lock, as they take the graph's read lock
+        //Read before the model's lock, as they take the graph's read lock
         Node[] nodes = visController != null ? result.getNodes().toArray() : null;
         Edge[] edges = visController != null ? result.getEdges().toArray() : null;
-        GraphView previousResult = null;
-        boolean applied = false;
-        synchronized (model) {
-            //The controller stops this thread holding the model's lock before it clears or replaces the result
-            if (running) {
-                if (visController != null) {
-                    visController.resetSelection();
-                    visController.selectNodes(nodes);
-                    visController.selectEdges(edges);
-                }
-                previousResult = model.swapCurrentResult(view);
-                applied = true;
+        GraphView view = result.getView();
+        afterApply(view, model.applyResult(this, view, () -> {
+            if (visController != null) {
+                visController.resetSelection();
+                visController.selectNodes(nodes);
+                visController.selectEdges(edges);
             }
+        }));
+    }
+
+    private void afterApply(GraphView view, GraphView unused) {
+        if (unused != view) {
+            model.resultChanged();
         }
-        if (!applied) {
-            graphModel.destroyView(view);
-            return;
-        }
-        model.fireChangeEvent();
-        model.updateAutoRefresh();
-        if (previousResult != null) {
-            graphModel.destroyView(previousResult);
+        if (unused != null) {
+            model.getGraphModel().destroyView(unused);
         }
     }
 
@@ -274,6 +247,10 @@ public class FilterThread extends Thread {
                 model.fireChangeEvent();
             }
         }
+    }
+
+    boolean isRunning() {
+        return running;
     }
 
     public void setRunning(boolean running) {

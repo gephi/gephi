@@ -125,21 +125,12 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
             public void close(Workspace workspace) {
                 FilterModelImpl m = (FilterModelImpl) workspace.getLookup().lookup(FilterModel.class);
                 if (m != null) {
-                    GraphView previousResult;
-                    //Stop the filter thread before clearing the result, so a pass can't apply after the clear
-                    synchronized (m) {
-                        FilterThread filterThread = m.getFilterThread();
-                        if (filterThread != null) {
-                            filterThread.setRunning(false);
-                        }
-                        previousResult = m.swapCurrentResult(null);
-                    }
+                    GraphView previousResult = m.replaceFilterThread(null, true);
                     if (previousResult != null) {
-                        m.fireChangeEvent();
-                    }
-                    m.updateAutoRefresh();
-                    if (previousResult != null && m.getGraphModel() != null) {
-                        m.getGraphModel().destroyView(previousResult);
+                        m.resultChanged();
+                        if (m.getGraphModel() != null) {
+                            m.getGraphModel().destroyView(previousResult);
+                        }
                     }
                     m.destroy();
                 }
@@ -279,40 +270,29 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
             return;
         }
         model.setFilterState(query != null, false, query);
-
-        GraphView previousResult = null;
-        //A filter pass applies its result holding the model's lock, so once this block has stopped it, it can't
-        synchronized (model) {
-            if (currentThread != null) {
-                currentThread.setRunning(false);
-                model.setFilterThread(null);
-            }
-            if (query != null) {
-                FilterThread filterThread = new FilterThread(model, (AbstractQueryImpl) query);
-                model.setFilterThread(filterThread);
-                filterThread.setRootQuery((AbstractQueryImpl) query);
-                filterThread.start();
-            } else {
-                previousResult = model.swapCurrentResult(null);
-            }
-        }
-        if (query == null) {
-            model.getGraphModel().setVisibleView(null);
-            if (previousResult != null) {
-                model.fireChangeEvent();
-            }
-            model.updateAutoRefresh();
-            destroyLater(model.getGraphModel(), previousResult);
-        }
+        restart(model, query, query == null);
         fireIfStoppedWhileRunning(model, currentThread);
     }
 
     /**
-     * Destroys the view on another thread, as it waits for the graph's write lock.
+     * Stops the current filter pass and starts one for the query, if not null. Once the pass is stopped, it can't
+     * apply its result anymore. When the result is cleared, the whole graph is visible again.
      */
-    private void destroyLater(GraphModel graphModel, GraphView previousResult) {
-        if (previousResult != null) {
-            viewDestroyer.execute(() -> graphModel.destroyView(previousResult));
+    private void restart(FilterModelImpl model, Query query, boolean clearResult) {
+        FilterThread next = query != null ? new FilterThread(model, (AbstractQueryImpl) query) : null;
+        GraphView previousResult = model.replaceFilterThread(next, clearResult);
+        if (clearResult) {
+            model.getGraphModel().setVisibleView(null);
+            if (previousResult != null) {
+                model.resultChanged();
+                //On another thread, as it waits for the graph's write lock
+                viewDestroyer.execute(() -> model.getGraphModel().destroyView(previousResult));
+            }
+        }
+        if (next != null) {
+            //Started last, so that it can't apply a result before the clear is done
+            next.setRootQuery((AbstractQueryImpl) query);
+            next.start();
         }
     }
 
@@ -346,30 +326,7 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
             return;
         }
         model.setFilterState(false, query != null, query);
-
-        GraphView previousResult;
-        //As in filterVisible(), so a stopped pass can't apply its selection after this
-        synchronized (model) {
-            if (currentThread != null) {
-                currentThread.setRunning(false);
-                model.setFilterThread(null);
-            }
-
-            previousResult = model.swapCurrentResult(null);
-
-            if (query != null) {
-                FilterThread filterThread = new FilterThread(model, (AbstractQueryImpl) query);
-                model.setFilterThread(filterThread);
-                filterThread.setRootQuery((AbstractQueryImpl) query);
-                filterThread.start();
-            }
-        }
-        model.getGraphModel().setVisibleView(null);
-        if (previousResult != null) {
-            model.fireChangeEvent();
-        }
-        model.updateAutoRefresh();
-        destroyLater(model.getGraphModel(), previousResult);
+        restart(model, query, true);
 
         if (query == null) {
             VisualizationController visController = Lookup.getDefault().lookup(VisualizationController.class);
