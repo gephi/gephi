@@ -174,7 +174,16 @@ public class ProjectControllerImpl implements ProjectController {
             fireProjectEvent(ProjectListener::lock);
             LoadTask loadTask = new LoadTask(file);
             Future<ProjectImpl> res = longTaskExecutor.execute(loadTask, () -> {
-                ProjectImpl project = loadTask.execute(getProjects());
+                ProjectImpl loaded = null;
+                try {
+                    loaded = loadTask.execute(getProjects());
+                } finally {
+                    if (loaded == null) {
+                        // Cancelled or failed: drop what was read into a listed project
+                        projects.purgeClosedProjects();
+                    }
+                }
+                ProjectImpl project = loaded;
                 // Null if cancelled
                 if (project != null) {
                     openProjectInternal(project);

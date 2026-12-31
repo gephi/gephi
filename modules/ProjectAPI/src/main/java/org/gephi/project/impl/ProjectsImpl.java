@@ -129,6 +129,20 @@ public class ProjectsImpl implements Projects {
         return null;
     }
 
+    /**
+     * Removes the workspaces of every closed project in the list. A closed project has none, but a cancelled or
+     * failed load may have read some into the listed project with the file's id.
+     */
+    protected void purgeClosedProjects() {
+        synchronized (projects) {
+            for (ProjectImpl project : projects) {
+                if (!project.isOpen()) {
+                    project.getLookup().lookup(WorkspaceProviderImpl.class).purge();
+                }
+            }
+        }
+    }
+
     public void removeProject(ProjectImpl project) {
         synchronized (projects) {
             projects.remove(project);

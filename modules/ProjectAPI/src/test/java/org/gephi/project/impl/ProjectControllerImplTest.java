@@ -512,6 +512,43 @@ public class ProjectControllerImplTest {
         Mockito.verify(projectListener, Mockito.never()).saved(project);
     }
 
+    @Test
+    public void testOpenAfterCancelledOpenShowsOnlyTheFilesWorkspaces() {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        pc.newWorkspace(project);
+        File file = new File(tempFolder.getRoot(), "recent.gephi");
+        pc.saveProject(project, file);
+        pc.closeCurrentProject();
+        // Closed, the project stays listed with its file, as in the recent projects
+        Assert.assertTrue(pc.getProjects().containsProject(project));
+
+        // Cancelled once the first workspace has been read
+        MockServices.setServices(MockController.class, CancellingProgressTicketProvider.class);
+        Assert.assertNull(pc.openProject(file));
+        Assert.assertEquals(0, project.getWorkspaces().size());
+
+        MockServices.setServices(MockController.class);
+        Project opened = pc.openProject(file);
+
+        Assert.assertEquals(2, opened.getWorkspaces().size());
+    }
+
+    @Test
+    public void testOpenCurrentProjectsFileShowsItsWorkspaces() {
+        MockServices.setServices(MockController.class);
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        pc.newWorkspace(project);
+        File file = new File(tempFolder.getRoot(), "current.gephi");
+        pc.saveProject(project, file);
+
+        Project opened = pc.openProject(file);
+
+        Assert.assertEquals(2, opened.getWorkspaces().size());
+    }
+
     public static class MockModel implements Model {
 
         private final Workspace workspace;

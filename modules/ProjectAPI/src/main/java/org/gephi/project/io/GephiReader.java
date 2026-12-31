@@ -85,6 +85,11 @@ public class GephiReader {
                         if (projects != null) {
                             project = projects.getProjectByIdentifier(projectId);
                         }
+                        if (project != null && project.isOpen()) {
+                            // The open project's file is read into a new project, which replaces it once the
+                            // open one is closed
+                            project = null;
+                        }
                         if (project == null) {
                             project = new ProjectImpl(projectId, projectName);
                         }
