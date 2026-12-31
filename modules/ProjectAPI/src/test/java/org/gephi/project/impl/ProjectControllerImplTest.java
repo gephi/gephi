@@ -17,6 +17,7 @@ import org.gephi.project.api.ProjectListener;
 import org.gephi.project.api.Workspace;
 import org.gephi.project.api.WorkspaceListener;
 import org.gephi.project.io.utils.MockBytesPersistenceProviderFailWrite;
+import org.gephi.project.io.utils.MockXMLPersistenceProviderFailRead;
 import org.gephi.project.spi.Controller;
 import org.gephi.project.spi.Model;
 import org.gephi.utils.progress.ProgressTicket;
@@ -397,6 +398,19 @@ public class ProjectControllerImplTest {
         Mockito.verify(workspaceListener).initialize(duplicate);
         Mockito.verify(workspaceListener).select(duplicate);
         Assert.assertNotNull(duplicate.getLookup().lookup(MockModel.class));
+    }
+
+    @Test
+    public void testFailedDuplicateLeavesNoWorkspaceBehind() {
+        MockServices.setServices(MockController.class, MockXMLPersistenceProviderFailRead.class);
+
+        ProjectControllerImpl pc = new ProjectControllerImpl();
+        Project project = pc.newProject();
+        Workspace original = pc.getCurrentWorkspace();
+
+        Assert.assertThrows(RuntimeException.class, () -> pc.duplicateWorkspace(original));
+        Assert.assertEquals(Collections.singletonList(original), project.getWorkspaces());
+        Assert.assertSame(original, pc.getCurrentWorkspace());
     }
 
     @Test
