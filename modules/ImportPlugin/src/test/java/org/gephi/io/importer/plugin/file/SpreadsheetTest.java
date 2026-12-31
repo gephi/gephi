@@ -52,6 +52,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.Row;
@@ -300,6 +301,7 @@ public class SpreadsheetTest {
         ImporterSpreadsheetCSV importer = new ImporterSpreadsheetCSV();
 
         importer.setFile(file);
+        importer.setTimeZone(ZoneId.of("America/New_York"));
 
         Assert.assertEquals(importer.getCharset(), StandardCharsets.UTF_8);
         Assert.assertEquals(importer.getFieldDelimiter(), ' ');
@@ -326,6 +328,7 @@ public class SpreadsheetTest {
         ImporterSpreadsheetCSV importer = new ImporterSpreadsheetCSV();
 
         importer.setFile(file);
+        importer.setTimeZone(ZoneId.of("America/New_York"));
 
         Assert.assertEquals(importer.getCharset(), StandardCharsets.UTF_8);
         Assert.assertEquals(importer.getFieldDelimiter(), ' ');
