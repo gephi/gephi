@@ -52,13 +52,15 @@ import org.gephi.io.importer.api.ContainerUnloader;
 public class ColumnDraftImpl implements ColumnDraft {
 
     protected final int index;
+    protected final ImportContainerImpl container;
     protected final String id;
     protected final Class typeClass;
     protected final boolean dynamic;
     protected String title;
     protected Object defaultValue;
 
-    public ColumnDraftImpl(String id, int index, boolean dynamic, Class typeClass) {
+    public ColumnDraftImpl(ImportContainerImpl container, String id, int index, boolean dynamic, Class typeClass) {
+        this.container = container;
         this.id = id;
         this.index = index;
         this.typeClass = typeClass;
@@ -101,7 +103,7 @@ public class ColumnDraftImpl implements ColumnDraft {
 
     @Override
     public void setDefaultValueString(String value) {
-        this.defaultValue = AttributeUtils.parse(value, typeClass);
+        this.defaultValue = AttributeUtils.parse(value, typeClass, container.getTimeZone());
     }
 
     @Override
@@ -128,7 +130,8 @@ public class ColumnDraftImpl implements ColumnDraft {
         Object resolvedDefaultValue = defaultValue;
         if (resolvedDefaultValue != null && !resolvedTypeClass.isAssignableFrom(resolvedDefaultValue.getClass())) {
             try {
-                resolvedDefaultValue = AttributeUtils.parse(resolvedDefaultValue.toString(), resolvedTypeClass);
+                resolvedDefaultValue =
+                    AttributeUtils.parse(resolvedDefaultValue.toString(), resolvedTypeClass, container.getTimeZone());
             } catch (Exception e) {
                 //Failed to parse
             }

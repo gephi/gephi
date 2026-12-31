@@ -46,6 +46,7 @@ import java.awt.Color;
 import java.io.Reader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.DateTimeException;
 import java.time.ZoneId;
 import javax.xml.stream.Location;
 import javax.xml.stream.XMLInputFactory;
@@ -338,10 +339,10 @@ public class ImporterGEXF implements FileImporter, LongTask {
         if (!timeZone.isEmpty()) {
             try {
                 container.setTimeZone(ZoneId.of(timeZone));
-            } catch (IllegalArgumentException e) {
-                report.logIssue(
-                    new Issue(NbBundle.getMessage(ImporterGEXF.class, "importerGEXF_error_timezone_parseerror"),
-                        Issue.Level.SEVERE));
+            } catch (DateTimeException e) {
+                report.logIssue(new Issue(
+                    NbBundle.getMessage(ImporterGEXF.class, "importerGEXF_error_timezone_parseerror", timeZone),
+                    Issue.Level.SEVERE));
             }
         }
 
