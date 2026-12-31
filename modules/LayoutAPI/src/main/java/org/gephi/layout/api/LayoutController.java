@@ -101,7 +101,7 @@ public interface LayoutController {
     boolean canExecute();
 
     /**
-     * Stop the Layout's execution, including the runs queued behind the current one.
+     * Stop the Layout's execution.
      */
     void stopLayout();
 
