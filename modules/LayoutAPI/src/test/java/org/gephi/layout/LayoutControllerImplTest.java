@@ -110,6 +110,26 @@ public class LayoutControllerImplTest {
             runningEvents);
     }
 
+    @Test
+    public void testStopLayoutStopsQueuedRun() throws InterruptedException {
+        BlockingLayout layout = new BlockingLayout();
+        layoutController.setLayout(layout);
+        LayoutModel model = layoutController.getModel();
+        CountDownLatch finished = new CountDownLatch(1);
+        model.addPropertyChangeListener(evt -> {
+            if (LayoutModel.RUNNING.equals(evt.getPropertyName()) && Boolean.FALSE.equals(evt.getNewValue())) {
+                finished.countDown();
+            }
+        });
+
+        // Without an iteration count, each run loops until stopped once released
+        layoutController.executeLayout();
+        layoutController.executeLayout();
+        layoutController.stopLayout();
+        layout.release.countDown();
+        Assert.assertTrue("the queued run is stopped too", finished.await(30, TimeUnit.SECONDS));
+    }
+
     /**
      * Each iteration waits until the test releases it.
      */
