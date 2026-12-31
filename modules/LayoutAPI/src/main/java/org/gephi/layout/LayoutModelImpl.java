@@ -50,6 +50,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -88,6 +90,8 @@ public class LayoutModelImpl implements LayoutModel, Model {
     private final LongTaskExecutor executor;
     // Layout runs submitted to the executor and not completed yet
     private final AtomicInteger submittedLayouts = new AtomicInteger();
+    // The same runs, kept so that stopping reaches the queued ones too
+    private final Set<LongTask> activeRuns = ConcurrentHashMap.newKeySet();
     private Layout selectedLayout;
     private LayoutBuilder selectedBuilder;
 
@@ -100,6 +104,7 @@ public class LayoutModelImpl implements LayoutModel, Model {
         executor.setLongTaskListener(new LongTaskListener() {
             @Override
             public void taskFinished(LongTask task) {
+                activeRuns.remove(task);
                 layoutCompleted();
             }
 
@@ -179,11 +184,19 @@ public class LayoutModelImpl implements LayoutModel, Model {
      */
     void submit(LongTask task, Runnable run) {
         submittedLayouts.incrementAndGet();
+        activeRuns.add(task);
         try {
             setRunning(true);
-            executor.execute(task, run);
+            executor.execute(task, () -> {
+                try {
+                    run.run();
+                } finally {
+                    activeRuns.remove(task);
+                }
+            });
         } catch (RuntimeException e) {
             // Not submitted, so it will never complete
+            activeRuns.remove(task);
             layoutCompleted();
             throw e;
         }
@@ -230,6 +243,17 @@ public class LayoutModelImpl implements LayoutModel, Model {
         for (PropertyChangeListener l : new ArrayList<>(listeners)) {
             l.propertyChange(evt);
         }
+    }
+
+    /**
+     * Stops every layout run of this workspace, the one running and the ones queued behind it. The executor's
+     * cancel() only reaches the first, and a queued run would then start and iterate until stopped again.
+     */
+    void cancelAll() {
+        for (LongTask run : activeRuns) {
+            run.cancel();
+        }
+        executor.cancel();
     }
 
     public LongTaskExecutor getExecutor() {
