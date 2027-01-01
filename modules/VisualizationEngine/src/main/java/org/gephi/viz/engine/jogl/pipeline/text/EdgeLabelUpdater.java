@@ -5,7 +5,7 @@ import org.gephi.viz.engine.VizEngine;
 import org.gephi.viz.engine.VizEngineModel;
 import org.gephi.viz.engine.pipeline.PipelineCategory;
 import org.gephi.viz.engine.status.GraphRenderingOptions;
-import org.gephi.viz.engine.util.NumberUtils;
+import org.gephi.viz.engine.util.ParallelEdges;
 import org.gephi.viz.engine.util.structure.EdgesCallback;
 
 public class EdgeLabelUpdater extends AbstractLabelUpdater<Edge> {
@@ -39,6 +39,8 @@ public class EdgeLabelUpdater extends AbstractLabelUpdater<Edge> {
         // Get edges array
         final Edge[] edges = edgesCallback.getEdgesArray();
         final float[] edgeWeights = edgesCallback.getEdgeWeightsArray();
+        final float[] edgeParallelPositions = edgesCallback.getEdgeParallelPositionsArray();
+        final float[] edgeParallelMaxWeights = edgesCallback.getEdgeParallelMaxWeightsArray();
         final int maxIndex = edgesCallback.getMaxIndex();
 
         // Rendering parameters
@@ -150,7 +152,7 @@ public class EdgeLabelUpdater extends AbstractLabelUpdater<Edge> {
             if (edge.isSelfLoop()) {
                 // Self-loop: position label at the upper-right of the loop circle (45 degrees)
                 final float weight = edgeWeightEnabled ? edgeWeights[i] : 1f;
-                final float thickness = edgeThickness(edgeScale, edgeRescaleMin, edgeRescaleMax,
+                final float thickness = ParallelEdges.edgeThickness(edgeScale, edgeRescaleMin, edgeRescaleMax,
                     weight, minWeight, maxWeight);
                 final float strokeWidth = thickness * STROKE_MULTIPLIER;
                 final float loopRadius = sourceSize * 0.5f + strokeWidth * 0.33f;
@@ -176,6 +178,16 @@ public class EdgeLabelUpdater extends AbstractLabelUpdater<Edge> {
                     final float offsetFromSource = sourceSize + (edgeLength - sourceSize - targetSize) * 0.5f;
                     x = edge.getSource().x() + ndx * offsetFromSource;
                     y = edge.getSource().y() + ndy * offsetFromSource;
+                }
+
+                // Follow the edge when it's moved sideways from its parallel edges
+                final float position = edgeParallelPositions[i];
+                if (position != 0f) {
+                    final float thicknessWeight = edgeWeightEnabled ? edgeParallelMaxWeights[i] : 1f;
+                    final float sideOffset = ParallelEdges.offset(position, ParallelEdges.edgeThickness(edgeScale,
+                        edgeRescaleMin, edgeRescaleMax, thicknessWeight, minWeight, maxWeight));
+                    x -= ndy * sideOffset;
+                    y += ndx * sideOffset;
                 }
             } else {
                 // Fallback for zero-length edges (overlapping nodes)
@@ -220,20 +232,6 @@ public class EdgeLabelUpdater extends AbstractLabelUpdater<Edge> {
      * Computes edge thickness matching the uniforms set by EdgeCircleSelfLoop*.useProgram and the GLSL
      * edge_thickness function.
      */
-    private float edgeThickness(float edgeScale, float edgeRescaleMin, float edgeRescaleMax, float weight,
-                                float minWeight, float maxWeight) {
-        if (NumberUtils.equalsEpsilon(minWeight, maxWeight, 1e-3f)) {
-            return weight * edgeScale;
-        }
-        final float edgeScaleMin = edgeRescaleMin * edgeScale;
-        final float edgeScaleMax = edgeRescaleMax * edgeScale;
-        if (edgeScaleMin == edgeScaleMax) {
-            return weight * edgeScaleMin;
-        }
-        final float t = (weight - minWeight) / (maxWeight - minWeight);
-        return edgeScaleMin + (edgeScaleMax - edgeScaleMin) * t;
-    }
-
     @Override
     public String getCategory() {
         return PipelineCategory.EDGE_LABEL;

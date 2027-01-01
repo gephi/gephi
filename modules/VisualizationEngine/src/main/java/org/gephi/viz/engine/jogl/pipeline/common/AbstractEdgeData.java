@@ -45,6 +45,7 @@ import org.gephi.viz.engine.pipeline.common.InstanceCounter;
 import org.gephi.viz.engine.status.GraphRenderingOptions;
 import org.gephi.viz.engine.status.GraphSelection;
 import org.gephi.viz.engine.structure.GraphIndex;
+import org.gephi.viz.engine.util.ParallelEdges;
 import org.gephi.viz.engine.util.gl.Constants;
 import org.gephi.viz.engine.util.gl.OpenGLOptions;
 import org.gephi.viz.engine.util.structure.EdgesCallback;
@@ -128,6 +129,15 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     protected float edgeOutSelectionColor;
     protected float edgeInSelectionColor;
     protected GraphRenderingOptions.EdgeColorMode edgeColorMode;
+    protected float nodeScale = 1f;
+    // Same thickness inputs as the edge shaders get from createWorldData, to space parallel edges
+    protected float thicknessEdgeScale = 1f;
+    protected float thicknessRescaleMin = 1f;
+    protected float thicknessRescaleMax = 1f;
+    protected float thicknessMinWeight = 0f;
+    protected float thicknessMaxWeight = 1f;
+    protected float[] edgeParallelPositions = new float[0];
+    protected float[] edgeParallelMaxWeights = new float[0];
 
     public AbstractEdgeData(final EdgesCallback edgesCallback, final NodesCallback nodesCallback, boolean instanced,
                             boolean usesSecondaryBuffer) {
@@ -515,6 +525,15 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         this.edgeSelectionColor = renderingOptions.isEdgeSelectionColor();
         this.edgeColorMode = renderingOptions.getEdgeColorMode();
         this.edgeWeightEnabled = renderingOptions.isEdgeWeightEnabled();
+        this.nodeScale = renderingOptions.getNodeScale();
+        final boolean rescaleWeight = edgeWeightEnabled && renderingOptions.isEdgeRescaleWeightEnabled();
+        this.thicknessEdgeScale = renderingOptions.getEdgeScale();
+        this.thicknessRescaleMin = rescaleWeight ? renderingOptions.getEdgeRescaleMin() : 1f;
+        this.thicknessRescaleMax = rescaleWeight ? renderingOptions.getEdgeRescaleMax() : 1f;
+        this.thicknessMinWeight = edgeWeightEnabled ? edgesCallback.getMinWeight() : 0f;
+        this.thicknessMaxWeight = edgeWeightEnabled ? edgesCallback.getMaxWeight() : 1f;
+        this.edgeParallelPositions = edgesCallback.getEdgeParallelPositionsArray();
+        this.edgeParallelMaxWeights = edgesCallback.getEdgeParallelMaxWeightsArray();
         this.edgeBothSelectionColor =
             Float.intBitsToFloat(renderingOptions.getEdgeBothSelectionColor().getRGB());
         this.edgeInSelectionColor = Float.intBitsToFloat(renderingOptions.getEdgeInSelectionColor().getRGB());
@@ -977,15 +996,46 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     }
 
 
-    protected void fillUndirectedEdgeAttributesDataBase(final float[] buffer, final Edge edge, final int index,
-                                                        final float weight) {
+    /**
+     * Fills the position, target position, size, source size and target size of a non self-loop edge.
+     * <p>
+     * An edge with parallel edges is moved sideways by a fixed step per position, see {@link ParallelEdges}, and its
+     * node sizes are trimmed so the shaders still cut it at the node borders.
+     */
+    private void fillEdgeGeometry(final float[] buffer, final Edge edge, final int index, final float weight) {
         final Node source = edge.getSource();
         final Node target = edge.getTarget();
 
-        final float sourceX = source.x();
-        final float sourceY = source.y();
-        final float targetX = target.x();
-        final float targetY = target.y();
+        float sourceX = source.x();
+        float sourceY = source.y();
+        float targetX = target.x();
+        float targetY = target.y();
+        float sourceSize = source.size();
+        float targetSize = target.size();
+
+        final int storeId = edge.getStoreId();
+        final float position = edgeParallelPositions[storeId];
+        if (position != 0f) {
+            final float dx = targetX - sourceX;
+            final float dy = targetY - sourceY;
+            final float length = (float) Math.sqrt(dx * dx + dy * dy);
+            if (length > 0f) {
+                final float thicknessWeight = edgeWeightEnabled ? edgeParallelMaxWeights[storeId] : 1f;
+                final float thickness = ParallelEdges.edgeThickness(thicknessEdgeScale, thicknessRescaleMin,
+                    thicknessRescaleMax, thicknessWeight, thicknessMinWeight, thicknessMaxWeight);
+                final float offset = ParallelEdges.offset(position, thickness);
+                final float offsetX = -dy / length * offset;
+                final float offsetY = dx / length * offset;
+                sourceX += offsetX;
+                sourceY += offsetY;
+                targetX += offsetX;
+                targetY += offsetY;
+                // The shaders scale node sizes by nodeScale, so trim in node size units
+                final float nodeOffset = offset / nodeScale;
+                sourceSize = ParallelEdges.trimmedSize(sourceSize, nodeOffset);
+                targetSize = ParallelEdges.trimmedSize(targetSize, nodeOffset);
+            }
+        }
 
         //Position:
         buffer[index] = sourceX;
@@ -997,6 +1047,15 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
         //Size (weight or constant):
         buffer[index + 4] = weight;
+
+        //Source and target size:
+        buffer[index + 6] = sourceSize;
+        buffer[index + 7] = targetSize;
+    }
+
+    protected void fillUndirectedEdgeAttributesDataBase(final float[] buffer, final Edge edge, final int index,
+                                                        final float weight) {
+        fillEdgeGeometry(buffer, edge, index, weight);
     }
 
     protected void fillUndirectedEdgeAttributesDataWithoutSelection(final float[] buffer, final Edge edge,
@@ -1004,10 +1063,6 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         fillUndirectedEdgeAttributesDataBase(buffer, edge, index, weight);
 
         buffer[index + 5] = computeElementColor(edge);//Color
-
-        //Source and target size:
-        buffer[index + 6] = edge.getSource().size();
-        buffer[index + 7] = edge.getTarget().size();
     }
 
     protected void fillUndirectedEdgeAttributesDataWithSelection(final float[] buffer, final Edge edge, final int index,
@@ -1045,32 +1100,11 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         } else {
             buffer[index + 5] = computeElementColor(edge);//Color
         }
-
-        //Source and target size:
-        buffer[index + 6] = edge.getSource().size();
-        buffer[index + 7] = edge.getTarget().size();
     }
 
     protected void fillDirectedEdgeAttributesDataBase(final float[] buffer, final Edge edge, final int index,
                                                       final float weight) {
-        final Node source = edge.getSource();
-        final Node target = edge.getTarget();
-
-        final float sourceX = source.x();
-        final float sourceY = source.y();
-        final float targetX = target.x();
-        final float targetY = target.y();
-
-        //Position:
-        buffer[index] = sourceX;
-        buffer[index + 1] = sourceY;
-
-        //Target position:
-        buffer[index + 2] = targetX;
-        buffer[index + 3] = targetY;
-
-        //Size (weight or constant):
-        buffer[index + 4] = weight;
+        fillEdgeGeometry(buffer, edge, index, weight);
     }
 
     protected void fillSelfLoopEdgeAttributesDataWithSelection(final float[] buffer, final Edge edge,
@@ -1144,10 +1178,6 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
         //Color:
         buffer[index + 5] = computeElementColor(edge);//Color
-
-        //Source and target size:
-        buffer[index + 6] = edge.getSource().size();
-        buffer[index + 7] = edge.getTarget().size();
     }
 
     protected void fillDirectedEdgeAttributesDataWithSelection(final float[] buffer, final Edge edge, final int index,
@@ -1189,10 +1219,6 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         } else {
             buffer[index + 5] = computeElementColor(edge);//Color
         }
-
-        //Source and target size:
-        buffer[index + 6] = source.size();
-        buffer[index + 7] = target.size();
     }
 
     private float computeElementColor(final Edge edge) {
