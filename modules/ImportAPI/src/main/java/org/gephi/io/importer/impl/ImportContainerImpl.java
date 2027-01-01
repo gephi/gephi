@@ -339,6 +339,7 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
 
         //Direction
         final boolean directed = isEdgeDirected(edgeDraft);
+        edgeDraftImpl.setAddedAsDirected(directed);
 
         if (directed) {
             directedEdgesCount++;
@@ -372,7 +373,8 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
             return;
         }
 
-        final boolean directed = isEdgeDirected(edgeDraftImpl);
+        //The edge default may have changed since the edge was added, so don't use it here
+        final boolean directed = edgeDraftImpl.isAddedAsDirected();
 
         if (directed) {
             directedEdgesCount--;
@@ -385,7 +387,6 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
         }
 
         int edgeType = getEdgeType(edgeDraftImpl.getType());
-        long sourceTargetLong = getLongId(edgeDraftImpl);
         ensureLongSetArraySize(edgeType);
         Long2ObjectMap<int[]> edgeTypeSet = edgeTypeSets[edgeType];
 
@@ -393,19 +394,20 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
         final int index = edgeMap.removeInt(id);
 
         //Update edgeType set
-        int[] edges = edgeTypeSet.remove(sourceTargetLong);
-        if (Arrays.binarySearch(edges, index) >= 0) {
-            if (edges.length > 1) {
-                int[] newEdges = new int[edges.length - 1];
-                int i = 0;
-                for (int e : edges) {
-                    if (e != index) {
-                        newEdges[i++] = e;
-                    }
+        long sourceTargetLong =
+            getLongId(edgeDraftImpl.getSource(), edgeDraftImpl.getTarget(), directed);
+        int[] edges = edgeTypeSet.get(sourceTargetLong);
+        if (edges.length > 1) {
+            int[] newEdges = new int[edges.length - 1];
+            int i = 0;
+            for (int e : edges) {
+                if (e != index) {
+                    newEdges[i++] = e;
                 }
-                edgeTypeSet.put(sourceTargetLong, newEdges);
             }
-            // else: key was already removed above; don't re-insert an empty array
+            edgeTypeSet.put(sourceTargetLong, newEdges);
+        } else {
+            edgeTypeSet.remove(sourceTargetLong);
         }
 
         //Remove edge
