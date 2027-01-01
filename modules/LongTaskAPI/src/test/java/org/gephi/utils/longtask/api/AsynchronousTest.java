@@ -1,6 +1,8 @@
 package org.gephi.utils.longtask.api;
 
+import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -9,6 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.awaitility.Awaitility;
 import org.gephi.utils.longtask.spi.LongTask;
+import org.gephi.utils.progress.ProgressTicket;
+import org.gephi.utils.progress.ProgressTicketProvider;
 import org.hamcrest.core.Is;
 import org.junit.Assert;
 import org.junit.Before;
@@ -20,6 +24,8 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.internal.stubbing.answers.AnswersWithDelay;
 import org.mockito.junit.MockitoJUnitRunner;
+import org.netbeans.junit.MockServices;
+import org.openide.util.Cancellable;
 
 @RunWith(MockitoJUnitRunner.StrictStubs.class)
 public class AsynchronousTest {
@@ -191,6 +197,31 @@ public class AsynchronousTest {
     }
 
     @Test
+    public void testCancelOnFinishingTasksProgressDoesNotCancelNextTask() throws Exception {
+        MockServices.setServices(RecordingProgressTicketProvider.class);
+        try {
+            LongTask nextTask = Mockito.mock(LongTask.class);
+            AtomicInteger finished = new AtomicInteger();
+            // The listener runs once the first task has completed but before its progress finishes, while its
+            // progress bar, and its Cancel button, are still up
+            executor.setLongTaskListener(task -> {
+                if (finished.incrementAndGet() == 1) {
+                    RecordingProgressTicketProvider.CANCELLABLES.get("first").cancel();
+                }
+            });
+            CountDownLatch secondSubmitted = new CountDownLatch(1);
+            executor.execute(null, () -> awaitUninterruptibly(secondSubmitted), "first", null);
+            executor.execute(nextTask, () -> {
+            }, "next", null);
+            secondSubmitted.countDown();
+            Awaitility.await().atMost(30, TimeUnit.SECONDS).until(() -> finished.get() == 2);
+            Mockito.verify(nextTask, Mockito.never()).cancel();
+        } finally {
+            MockServices.setServices();
+        }
+    }
+
+    @Test
     public void testNotRunningOnceQueuedFutureCancelled() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
         executor.execute(null, () -> awaitUninterruptibly(release));
@@ -272,5 +303,16 @@ public class AsynchronousTest {
         executorWithInterruption.cancel();
         Awaitility.await().atMost(30, TimeUnit.SECONDS).until(executorWithInterruption::isRunning, t -> !t);
         Mockito.verify(listener, Mockito.after(500).times(1)).taskFinished(Mockito.any());
+    }
+
+    public static class RecordingProgressTicketProvider implements ProgressTicketProvider {
+
+        static final Map<String, Cancellable> CANCELLABLES = new ConcurrentHashMap<>();
+
+        @Override
+        public ProgressTicket createTicket(String taskName, Cancellable cancellable) {
+            CANCELLABLES.put(taskName, cancellable);
+            return Mockito.mock(ProgressTicket.class);
+        }
     }
 }
