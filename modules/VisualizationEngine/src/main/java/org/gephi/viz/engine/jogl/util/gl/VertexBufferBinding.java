@@ -47,10 +47,6 @@ public record VertexBufferBinding(GLBuffer buffer, List<VertexAttribute> attribu
      * @return distance in bytes between two consecutive vertices (or instances) in the buffer
      */
     public int stride() {
-        int stride = 0;
-        for (VertexAttribute attribute : attributes) {
-            stride += attribute.byteSize();
-        }
-        return stride;
+        return VertexAttribute.byteSize(attributes);
     }
 }

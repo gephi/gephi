@@ -1,17 +1,9 @@
 package org.gephi.viz.engine.jogl.pipeline.common;
 
-import static com.jogamp.opengl.GL.GL_FLOAT;
-import static com.jogamp.opengl.GL.GL_UNSIGNED_INT;
-import static org.gephi.viz.engine.jogl.util.gl.GLBufferMutable.GL_BUFFER_TYPE_ARRAY;
-import static org.gephi.viz.engine.jogl.util.gl.GLBufferMutable.GL_BUFFER_USAGE_STATIC_DRAW;
-import static org.gephi.viz.engine.util.gl.GLConstants.INDIRECT_DRAW_COMMAND_INTS_COUNT;
-
 import com.jogamp.newt.event.NEWTEvent;
 import com.jogamp.opengl.GL;
 import com.jogamp.opengl.GL3ES3;
 import com.jogamp.opengl.util.GLBuffers;
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
 import org.gephi.graph.api.Node;
 import org.gephi.viz.engine.VizEngine;
 import org.gephi.viz.engine.VizEngineModel;
@@ -23,11 +15,7 @@ import org.gephi.viz.engine.jogl.models.nodedisk.NodeDiskModelSelectionSelected;
 import org.gephi.viz.engine.jogl.models.nodedisk.NodeDiskModelSelectionUnselected;
 import org.gephi.viz.engine.jogl.util.ManagedDirectBuffer;
 import org.gephi.viz.engine.jogl.util.Mesh;
-import org.gephi.viz.engine.jogl.util.gl.GLBuffer;
-import org.gephi.viz.engine.jogl.util.gl.GLBufferMutable;
-import org.gephi.viz.engine.jogl.util.gl.GLVertexArrayObject;
-import org.gephi.viz.engine.jogl.util.gl.VertexAttribute;
-import org.gephi.viz.engine.jogl.util.gl.VertexBufferBinding;
+import org.gephi.viz.engine.jogl.util.gl.*;
 import org.gephi.viz.engine.pipeline.RenderingLayer;
 import org.gephi.viz.engine.pipeline.common.InstanceCounter;
 import org.gephi.viz.engine.status.GraphRenderingOptions;
@@ -35,6 +23,15 @@ import org.gephi.viz.engine.util.ColorUtils;
 import org.gephi.viz.engine.util.gl.Constants;
 import org.gephi.viz.engine.util.gl.OpenGLOptions;
 import org.gephi.viz.engine.util.structure.NodesCallback;
+
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+
+import static com.jogamp.opengl.GL.GL_FLOAT;
+import static com.jogamp.opengl.GL.GL_UNSIGNED_INT;
+import static org.gephi.viz.engine.jogl.util.gl.GLBufferMutable.GL_BUFFER_TYPE_ARRAY;
+import static org.gephi.viz.engine.jogl.util.gl.GLBufferMutable.GL_BUFFER_USAGE_STATIC_DRAW;
+import static org.gephi.viz.engine.util.gl.GLConstants.INDIRECT_DRAW_COMMAND_INTS_COUNT;
 
 /**
  *
@@ -120,18 +117,18 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
         if (indirectCommands) {
             commandsBufferBatch = new int[INDIRECT_DRAW_COMMAND_INTS_COUNT * BATCH_NODES_SIZE];
             commandsBuffer =
-                new ManagedDirectBuffer(GL_UNSIGNED_INT, INDIRECT_DRAW_COMMAND_INTS_COUNT * BATCH_NODES_SIZE);
+                    new ManagedDirectBuffer(GL_UNSIGNED_INT, INDIRECT_DRAW_COMMAND_INTS_COUNT * BATCH_NODES_SIZE);
         }
     }
 
     protected void initCirclesGLVertexBuffer(GL gl, final int bufferName) {
 
         final float[] circleVertexData = new float[
-            circleMesh64.vertexData.length
-                + circleMesh32.vertexData.length
-                + circleMesh16.vertexData.length
-                + circleMesh8.vertexData.length
-            ];
+                circleMesh64.vertexData.length
+                        + circleMesh32.vertexData.length
+                        + circleMesh16.vertexData.length
+                        + circleMesh8.vertexData.length
+                ];
 
         int offset = 0;
         System.arraycopy(circleMesh64.vertexData, 0, circleVertexData, offset, circleMesh64.vertexData.length);
@@ -166,21 +163,21 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
         final int instanceCount;
         // if the background is dark (luma <.5) the node border with lighten (color * (factor > 1)) otherwise it's darken (color * (factor < 1))
         float nodeBorderColorFactor =
-            ColorUtils.isColorDark(backgroundColorFloats) ? 1f + Constants.getNodeBorderDarkenFactor() :
-                Constants.getNodeBorderDarkenFactor();
+                ColorUtils.isColorDark(backgroundColorFloats) ? 1f + Constants.getNodeBorderDarkenFactor() :
+                        Constants.getNodeBorderDarkenFactor();
 
         if (renderingUnselectedNodes) {
             instanceCount = instanceCounter.unselectedCountToDraw;
             final float colorLightenFactor = data.getLightenNonSelectedFactor();
 
             diskModelSelectionUnselected.useProgram(
-                gl,
-                mvpFloats,
-                backgroundColorFloats,
-                colorLightenFactor,
-                globalTime,
-                this.selectedTime,
-                nodeBorderColorFactor
+                    gl,
+                    mvpFloats,
+                    backgroundColorFloats,
+                    colorLightenFactor,
+                    globalTime,
+                    this.selectedTime,
+                    nodeBorderColorFactor
             );
 
             setupSecondaryVertexArrayAttributes(gl, data);
@@ -190,11 +187,11 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
             if (someSelection) {
 
                 diskModelSelectionSelected.useProgram(
-                    gl,
-                    mvpFloats,
-                    globalTime,
-                    this.selectedTime,
-                    nodeBorderColorFactor
+                        gl,
+                        mvpFloats,
+                        globalTime,
+                        this.selectedTime,
+                        nodeBorderColorFactor
                 );
             } else {
                 diskModelNoSelection.useProgram(gl, mvpFloats, nodeBorderColorFactor);
@@ -208,13 +205,13 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
 
     public NodeWorldData createWorldData(VizEngineModel model, VizEngine<JOGLRenderingTarget, NEWTEvent> engine) {
         return new NodeWorldData(
-            someSelection,
-            model.getRenderingOptions().getBackgroundColor(),
-            maxNodeSize,
-            currentZoom,
-            model.getRenderingOptions().isLightenNonSelected() ?
-                model.getRenderingOptions().getLightenNonSelectedFactor() : 0f,
-            engine.getOpenGLOptions()
+                someSelection,
+                model.getRenderingOptions().getBackgroundColor(),
+                maxNodeSize,
+                currentZoom,
+                model.getRenderingOptions().isLightenNonSelected() ?
+                        model.getRenderingOptions().getLightenNonSelectedFactor() : 0f,
+                engine.getOpenGLOptions()
         );
     }
 
@@ -287,7 +284,7 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
             }
 
             instanceId =
-                0;//Reset instance id, since we draw elements in 2 separate attribute buffers (main/selected and secondary/unselected)
+                    0;//Reset instance id, since we draw elements in 2 separate attribute buffers (main/selected and secondary/unselected)
             //Then selected ones (up):
             for (int j = 0; j <= maxIndex; j++) {
                 final Node node = visibleNodesArray[j];
@@ -415,7 +412,7 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
 
     private GLVertexArrayObject createNodesVAO(OpenGLOptions openGLOptions, GLBuffer nodesAttributesBuffer) {
         final VertexBufferBinding mesh = VertexBufferBinding.perVertex(vertexGLBuffer,
-            VertexAttribute.floats(Constants.SHADER_VERT_LOCATION, CommonNodeDiskModel.VERTEX_FLOATS));
+                VertexAttribute.floats(Constants.SHADER_VERT_LOCATION, 2));
 
         if (!instancedRendering) {
             // Without instancing, node attributes are passed as uniforms and there is no attributes buffer
@@ -423,7 +420,7 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
         }
 
         return new GLVertexArrayObject(openGLOptions, mesh,
-            VertexBufferBinding.perInstance(nodesAttributesBuffer, CommonNodeDiskModel.ATTRIBUTES));
+                VertexBufferBinding.perInstance(nodesAttributesBuffer, CommonNodeDiskModel.ATTRIBUTES));
     }
 
     public void setupVertexArrayAttributes(GL3ES3 gl, NodeWorldData data) {

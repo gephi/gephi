@@ -1,12 +1,8 @@
 package org.gephi.viz.engine.jogl.pipeline.common;
 
-import static com.jogamp.opengl.GL.GL_FLOAT;
-
 import com.jogamp.newt.event.NEWTEvent;
 import com.jogamp.opengl.GL;
 import com.jogamp.opengl.GL3ES3;
-import java.nio.FloatBuffer;
-import java.util.List;
 import org.gephi.graph.api.Edge;
 import org.gephi.graph.api.Node;
 import org.gephi.graph.api.Rect2D;
@@ -44,6 +40,11 @@ import org.gephi.viz.engine.util.gl.OpenGLOptions;
 import org.gephi.viz.engine.util.structure.EdgesCallback;
 import org.gephi.viz.engine.util.structure.NodesCallback;
 
+import java.nio.FloatBuffer;
+import java.util.List;
+
+import static com.jogamp.opengl.GL.GL_FLOAT;
+
 /**
  *
  * @author Eduardo Ramos
@@ -51,24 +52,24 @@ import org.gephi.viz.engine.util.structure.NodesCallback;
 public abstract class AbstractEdgeData extends AbstractSelectionData {
 
     protected final EdgeLineUndirectedModelNoSelection lineUndirectedModelNoSelection =
-        new EdgeLineUndirectedModelNoSelection();
+            new EdgeLineUndirectedModelNoSelection();
     protected final EdgeLineUndirectedModelSelectionSelected lineUndirectedModelSelectionSelected =
-        new EdgeLineUndirectedModelSelectionSelected();
+            new EdgeLineUndirectedModelSelectionSelected();
     protected final EdgeLineUndirectedModelSelectionUnselected lineUndirectedModelSelectionUnselected =
-        new EdgeLineUndirectedModelSelectionUnselected();
+            new EdgeLineUndirectedModelSelectionUnselected();
 
     protected final EdgeLineDirectedModelNoSelection lineDirectedModelNoSelection =
-        new EdgeLineDirectedModelNoSelection();
+            new EdgeLineDirectedModelNoSelection();
     protected final EdgeLineDirectedModelSelectionSelected lineDirectedModelSelectionSelected =
-        new EdgeLineDirectedModelSelectionSelected();
+            new EdgeLineDirectedModelSelectionSelected();
     protected final EdgeLineDirectedModelSelectionUnselected lineDirectedModelSelectionUnselected =
-        new EdgeLineDirectedModelSelectionUnselected();
+            new EdgeLineDirectedModelSelectionUnselected();
 
     protected final EdgeCircleSelfLoopNoSelection edgeCircleSelfLoopNoSelection = new EdgeCircleSelfLoopNoSelection();
     protected final EdgeCircleSelfLoopSelectionSelected edgeCircleSelfLoopSelectionSelected =
-        new EdgeCircleSelfLoopSelectionSelected();
+            new EdgeCircleSelfLoopSelectionSelected();
     protected final EdgeCircleSelfLoopSelectionUnselected edgeCircleSelfLoopSelectionUnselected =
-        new EdgeCircleSelfLoopSelectionUnselected();
+            new EdgeCircleSelfLoopSelectionUnselected();
 
     protected final InstanceCounter undirectedInstanceCounter = new InstanceCounter();
     protected final InstanceCounter directedInstanceCounter = new InstanceCounter();
@@ -100,7 +101,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
 
     protected static final int VERTEX_COUNT_MAX =
-        Math.max(CommonEdgeLineDirected.VERTEX_COUNT, CommonEdgeLineUndirected.VERTEX_COUNT);
+            Math.max(CommonEdgeLineDirected.VERTEX_COUNT, CommonEdgeLineUndirected.VERTEX_COUNT);
 
     protected final boolean instanced;
     protected final boolean usesSecondaryBuffer;
@@ -154,14 +155,14 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
         selfLoopAttributesBufferBatch = new float[ATTRIBS_STRIDE_SELFLOOP * BATCH_SELFLOOP_EDGES_SIZE];
         selfLoopAttributesBuffer =
-            new ManagedDirectBuffer(GL_FLOAT, ATTRIBS_STRIDE_SELFLOOP * BATCH_SELFLOOP_EDGES_SIZE);
+                new ManagedDirectBuffer(GL_FLOAT, ATTRIBS_STRIDE_SELFLOOP * BATCH_SELFLOOP_EDGES_SIZE);
     }
 
     protected int setupShaderProgramForRenderingLayerSelfLoop(
-        final GL3ES3 gl,
-        final RenderingLayer layer,
-        final EdgeWorldData data,
-        final float[] mvpFloats
+            final GL3ES3 gl,
+            final RenderingLayer layer,
+            final EdgeWorldData data,
+            final float[] mvpFloats
     ) {
         final boolean someSelection = data.hasSomeSelection();
         final boolean renderingUnselectedEdges = layer.getLevel() == 1;
@@ -183,18 +184,18 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
             instanceCount = selfLoopCounter.unselectedCountToDraw;
 
             edgeCircleSelfLoopSelectionUnselected.useProgram(
-                gl,
-                mvpFloats,
-                backgroundColorFloats,
-                lightenNonSelectedFactor,
-                globalTime,
-                selectedTime,
-                edgeScale,
-                minWeight,
-                maxWeight,
-                edgeRescaleMin,
-                edgeRescaleMax,
-                nodeScale
+                    gl,
+                    mvpFloats,
+                    backgroundColorFloats,
+                    lightenNonSelectedFactor,
+                    globalTime,
+                    selectedTime,
+                    edgeScale,
+                    minWeight,
+                    maxWeight,
+                    edgeRescaleMin,
+                    edgeRescaleMax,
+                    nodeScale
             );
 
             if (usesSecondaryBuffer) {
@@ -208,41 +209,41 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
             if (someSelection) {
                 if (data.isEdgeSelectionColor()) {
                     edgeCircleSelfLoopNoSelection.useProgram(
-                        gl,
-                        mvpFloats,
-                        edgeScale,
-                        minWeight,
-                        maxWeight,
-                        edgeRescaleMin,
-                        edgeRescaleMax,
-                        nodeScale
+                            gl,
+                            mvpFloats,
+                            edgeScale,
+                            minWeight,
+                            maxWeight,
+                            edgeRescaleMin,
+                            edgeRescaleMax,
+                            nodeScale
                     );
                 } else {
                     edgeCircleSelfLoopSelectionSelected.useProgram(
-                        gl,
-                        mvpFloats,
-                        backgroundColorFloats,
-                        lightenNonSelectedFactor,
-                        globalTime,
-                        selectedTime,
-                        edgeScale,
-                        minWeight,
-                        maxWeight,
-                        edgeRescaleMin,
-                        edgeRescaleMax,
-                        nodeScale
+                            gl,
+                            mvpFloats,
+                            backgroundColorFloats,
+                            lightenNonSelectedFactor,
+                            globalTime,
+                            selectedTime,
+                            edgeScale,
+                            minWeight,
+                            maxWeight,
+                            edgeRescaleMin,
+                            edgeRescaleMax,
+                            nodeScale
                     );
                 }
             } else {
                 edgeCircleSelfLoopNoSelection.useProgram(
-                    gl,
-                    mvpFloats,
-                    edgeScale,
-                    minWeight,
-                    maxWeight,
-                    edgeRescaleMin,
-                    edgeRescaleMax,
-                    nodeScale
+                        gl,
+                        mvpFloats,
+                        edgeScale,
+                        minWeight,
+                        maxWeight,
+                        edgeRescaleMin,
+                        edgeRescaleMax,
+                        nodeScale
                 );
             }
             setupSelfLoopVertexArrayAttributes(gl, data);
@@ -274,18 +275,18 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
             instanceCount = undirectedInstanceCounter.unselectedCountToDraw;
 
             lineUndirectedModelSelectionUnselected.useProgram(
-                gl,
-                mvpFloats,
-                edgeScale,
-                minWeight,
-                maxWeight,
-                edgeRescaleMin,
-                edgeRescaleMax,
-                backgroundColorFloats,
-                lightenNonSelectedFactor,
-                nodeScale,
-                globalTime,
-                selectedTime
+                    gl,
+                    mvpFloats,
+                    edgeScale,
+                    minWeight,
+                    maxWeight,
+                    edgeRescaleMin,
+                    edgeRescaleMax,
+                    backgroundColorFloats,
+                    lightenNonSelectedFactor,
+                    nodeScale,
+                    globalTime,
+                    selectedTime
             );
 
             if (usesSecondaryBuffer) {
@@ -296,44 +297,6 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         } else {
             instanceCount = undirectedInstanceCounter.selectedCountToDraw;
             lineUndirectedModelNoSelection.useProgram(
-                gl,
-                mvpFloats,
-                edgeScale,
-                minWeight,
-                maxWeight,
-                edgeRescaleMin,
-                edgeRescaleMax,
-                nodeScale
-            );
-
-            if (someSelection) {
-                if (data.isEdgeSelectionColor()) {
-                    lineUndirectedModelNoSelection.useProgram(
-                        gl,
-                        mvpFloats,
-                        edgeScale,
-                        minWeight,
-                        maxWeight,
-                        edgeRescaleMin,
-                        edgeRescaleMax,
-                        nodeScale
-                    );
-                } else {
-                    lineUndirectedModelSelectionSelected.useProgram(
-                        gl,
-                        mvpFloats,
-                        edgeScale,
-                        minWeight,
-                        maxWeight,
-                        edgeRescaleMin,
-                        edgeRescaleMax,
-                        nodeScale,
-                        globalTime,
-                        selectedTime
-                    );
-                }
-            } else {
-                lineUndirectedModelNoSelection.useProgram(
                     gl,
                     mvpFloats,
                     edgeScale,
@@ -342,6 +305,44 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
                     edgeRescaleMin,
                     edgeRescaleMax,
                     nodeScale
+            );
+
+            if (someSelection) {
+                if (data.isEdgeSelectionColor()) {
+                    lineUndirectedModelNoSelection.useProgram(
+                            gl,
+                            mvpFloats,
+                            edgeScale,
+                            minWeight,
+                            maxWeight,
+                            edgeRescaleMin,
+                            edgeRescaleMax,
+                            nodeScale
+                    );
+                } else {
+                    lineUndirectedModelSelectionSelected.useProgram(
+                            gl,
+                            mvpFloats,
+                            edgeScale,
+                            minWeight,
+                            maxWeight,
+                            edgeRescaleMin,
+                            edgeRescaleMax,
+                            nodeScale,
+                            globalTime,
+                            selectedTime
+                    );
+                }
+            } else {
+                lineUndirectedModelNoSelection.useProgram(
+                        gl,
+                        mvpFloats,
+                        edgeScale,
+                        minWeight,
+                        maxWeight,
+                        edgeRescaleMin,
+                        edgeRescaleMax,
+                        nodeScale
                 );
             }
 
@@ -378,19 +379,19 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (renderingUnselectedEdges) {
             instanceCount = directedInstanceCounter.unselectedCountToDraw;
             lineDirectedModelSelectionUnselected.useProgram(
-                gl,
-                mvpFloats,
-                edgeScale,
-                minWeight,
-                maxWeight,
-                edgeRescaleMin,
-                edgeRescaleMax,
-                backgroundColorFloats,
-                lightenNonSelectedFactor,
-                nodeScale,
-                edgeInset,
-                globalTime,
-                selectedTime
+                    gl,
+                    mvpFloats,
+                    edgeScale,
+                    minWeight,
+                    maxWeight,
+                    edgeRescaleMin,
+                    edgeRescaleMax,
+                    backgroundColorFloats,
+                    lightenNonSelectedFactor,
+                    nodeScale,
+                    edgeInset,
+                    globalTime,
+                    selectedTime
             );
 
             if (usesSecondaryBuffer) {
@@ -401,49 +402,6 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         } else {
             instanceCount = directedInstanceCounter.selectedCountToDraw;
             lineDirectedModelNoSelection.useProgram(
-                gl,
-                mvpFloats,
-                edgeScale,
-                minWeight,
-                maxWeight,
-                edgeRescaleMin,
-                edgeRescaleMax,
-                nodeScale,
-                edgeInset
-            );
-
-            if (someSelection) {
-                if (data.isEdgeSelectionColor()) {
-                    lineDirectedModelNoSelection.useProgram(
-                        gl,
-                        mvpFloats,
-                        edgeScale,
-                        minWeight,
-                        maxWeight,
-                        edgeRescaleMin,
-                        edgeRescaleMax,
-                        nodeScale,
-                        edgeInset
-
-                    );
-                } else {
-                    lineDirectedModelSelectionSelected.useProgram(
-                        gl,
-                        mvpFloats,
-                        edgeScale,
-                        minWeight,
-                        maxWeight,
-                        edgeRescaleMin,
-                        edgeRescaleMax,
-                        nodeScale,
-                        edgeInset,
-                        globalTime,
-                        selectedTime
-
-                    );
-                }
-            } else {
-                lineDirectedModelNoSelection.useProgram(
                     gl,
                     mvpFloats,
                     edgeScale,
@@ -453,6 +411,49 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
                     edgeRescaleMax,
                     nodeScale,
                     edgeInset
+            );
+
+            if (someSelection) {
+                if (data.isEdgeSelectionColor()) {
+                    lineDirectedModelNoSelection.useProgram(
+                            gl,
+                            mvpFloats,
+                            edgeScale,
+                            minWeight,
+                            maxWeight,
+                            edgeRescaleMin,
+                            edgeRescaleMax,
+                            nodeScale,
+                            edgeInset
+
+                    );
+                } else {
+                    lineDirectedModelSelectionSelected.useProgram(
+                            gl,
+                            mvpFloats,
+                            edgeScale,
+                            minWeight,
+                            maxWeight,
+                            edgeRescaleMin,
+                            edgeRescaleMax,
+                            nodeScale,
+                            edgeInset,
+                            globalTime,
+                            selectedTime
+
+                    );
+                }
+            } else {
+                lineDirectedModelNoSelection.useProgram(
+                        gl,
+                        mvpFloats,
+                        edgeScale,
+                        minWeight,
+                        maxWeight,
+                        edgeRescaleMin,
+                        edgeRescaleMax,
+                        nodeScale,
+                        edgeInset
                 );
             }
 
@@ -465,19 +466,19 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     public EdgeWorldData createWorldData(VizEngineModel model, VizEngine<JOGLRenderingTarget, NEWTEvent> engine) {
         final boolean rescaleWeight = edgeWeightEnabled && model.getRenderingOptions().isEdgeRescaleWeightEnabled();
         return new EdgeWorldData(
-            model.getRenderingOptions().getBackgroundColor(),
-            someSelection,
-            edgeSelectionColor,
-            edgeWeightEnabled ? edgesCallback.getMinWeight() : 0f,
-            edgeWeightEnabled ? edgesCallback.getMaxWeight() : 1f,
-            rescaleWeight ? model.getRenderingOptions().getEdgeRescaleMin() : 1f,
-            rescaleWeight ? model.getRenderingOptions().getEdgeRescaleMax() : 1f,
-            model.getRenderingOptions().getNodeScale(),
-            model.getRenderingOptions().getEdgeScale(),
-            model.getRenderingOptions().isLightenNonSelected() ?
-                model.getRenderingOptions().getLightenNonSelectedFactor() : 0f,
-            edgesCallback.hasSelfLoop(),
-            engine.getOpenGLOptions()
+                model.getRenderingOptions().getBackgroundColor(),
+                someSelection,
+                edgeSelectionColor,
+                edgeWeightEnabled ? edgesCallback.getMinWeight() : 0f,
+                edgeWeightEnabled ? edgesCallback.getMaxWeight() : 1f,
+                rescaleWeight ? model.getRenderingOptions().getEdgeRescaleMin() : 1f,
+                rescaleWeight ? model.getRenderingOptions().getEdgeRescaleMax() : 1f,
+                model.getRenderingOptions().getNodeScale(),
+                model.getRenderingOptions().getEdgeScale(),
+                model.getRenderingOptions().isLightenNonSelected() ?
+                        model.getRenderingOptions().getLightenNonSelectedFactor() : 0f,
+                edgesCallback.hasSelfLoop(),
+                engine.getOpenGLOptions()
         );
     }
 
@@ -495,7 +496,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         //Selection:
         this.someSelection = selection.someNodesOrEdgesSelection();
         final float lightenNonSelectedFactor =
-            renderingOptions.isLightenNonSelected() ? renderingOptions.getLightenNonSelectedFactor() : 0f;
+                renderingOptions.isLightenNonSelected() ? renderingOptions.getLightenNonSelectedFactor() : 0f;
         final boolean hideNonSelectedFlag = renderingOptions.isHideNonSelectedEdges();
         // If hide-non-selected is enabled but there is no active selection, hide all edges
         if (!someSelection && hideNonSelectedFlag) {
@@ -510,7 +511,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         this.edgeColorMode = renderingOptions.getEdgeColorMode();
         this.edgeWeightEnabled = renderingOptions.isEdgeWeightEnabled();
         this.edgeBothSelectionColor =
-            Float.intBitsToFloat(renderingOptions.getEdgeBothSelectionColor().getRGB());
+                Float.intBitsToFloat(renderingOptions.getEdgeBothSelectionColor().getRGB());
         this.edgeInSelectionColor = Float.intBitsToFloat(renderingOptions.getEdgeInSelectionColor().getRGB());
         this.edgeOutSelectionColor = Float.intBitsToFloat(renderingOptions.getEdgeOutSelectionColor().getRGB());
 
@@ -518,14 +519,14 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     }
 
     protected int updateDirectedData(
-        final boolean isUndirected,
-        final int maxIndex,
-        final Edge[] visibleEdgesArray,
-        final float[] edgeWeightsArray,
-        final float[] attribs, int index
+            final boolean isUndirected,
+            final int maxIndex,
+            final Edge[] visibleEdgesArray,
+            final float[] edgeWeightsArray,
+            final float[] attribs, int index
     ) {
         return updateDirectedData(isUndirected, maxIndex, visibleEdgesArray, edgeWeightsArray,
-            attribs, index, null);
+                attribs, index, null);
     }
 
     protected int updateSelfLoop(final int maxIndex,
@@ -546,8 +547,8 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
                     // Discard if source and target node are not the same
                     if (e == null  // If edge is null
-                        || e.getSource() != e.getTarget() // or is not self loop
-                        || !edgesCallback.isSelected(i) // or is not selected
+                            || e.getSource() != e.getTarget() // or is not self loop
+                            || !edgesCallback.isSelected(i) // or is not selected
                     ) {
                         continue; // Filter out
                     }
@@ -572,8 +573,8 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
                     // Discard if source and target node are not the same
                     if (e == null  // If edge is null
-                        || e.getSource() != e.getTarget() // or is not self loop
-                        || edgesCallback.isSelected(i) // or is selected
+                            || e.getSource() != e.getTarget() // or is not self loop
+                            || edgesCallback.isSelected(i) // or is selected
                     ) {
                         continue; // Filter out
                     }
@@ -596,8 +597,8 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
                     // Discard if source and target node are not the same
                     if (e == null  // If edge is null
-                        || e.getSource() != e.getTarget() // or is not self loop
-                        || !edgesCallback.isSelected(i) // or is not selected
+                            || e.getSource() != e.getTarget() // or is not self loop
+                            || !edgesCallback.isSelected(i) // or is not selected
                     ) {
                         continue; // Filter out
                     }
@@ -655,11 +656,11 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     }
 
     protected int updateDirectedData(
-        final boolean isUndirected,
-        final int maxIndex,
-        final Edge[] visibleEdgesArray,
-        final float[] edgeWeightsArray,
-        final float[] attribs, int index, final FloatBuffer directBuffer
+            final boolean isUndirected,
+            final int maxIndex,
+            final Edge[] visibleEdgesArray,
+            final float[] edgeWeightsArray,
+            final float[] attribs, int index, final FloatBuffer directBuffer
     ) {
         checkBufferIndexing(directBuffer, attribs, index);
 
@@ -800,22 +801,22 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     }
 
     protected int updateUndirectedData(
-        final boolean isDirected,
-        final int maxIndex,
-        final Edge[] visibleEdgesArray,
-        final float[] edgeWeightsArray,
-        final float[] attribs, int index
+            final boolean isDirected,
+            final int maxIndex,
+            final Edge[] visibleEdgesArray,
+            final float[] edgeWeightsArray,
+            final float[] attribs, int index
     ) {
         return updateUndirectedData(isDirected, maxIndex, visibleEdgesArray, edgeWeightsArray, attribs,
-            index, null);
+                index, null);
     }
 
     protected int updateUndirectedData(
-        final boolean isDirected,
-        final int maxIndex,
-        final Edge[] visibleEdgesArray,
-        final float[] edgeWeightsArray,
-        final float[] attribs, int index, final FloatBuffer directBuffer
+            final boolean isDirected,
+            final int maxIndex,
+            final Edge[] visibleEdgesArray,
+            final float[] edgeWeightsArray,
+            final float[] attribs, int index, final FloatBuffer directBuffer
     ) {
         checkBufferIndexing(directBuffer, attribs, index);
 
@@ -959,13 +960,13 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (directBuffer != null) {
             if (attribs.length % ATTRIBS_STRIDE != 0) {
                 throw new IllegalArgumentException(
-                    "When filling a directBuffer, attribs buffer length should be a multiple of ATTRIBS_STRIDE = " +
-                        ATTRIBS_STRIDE);
+                        "When filling a directBuffer, attribs buffer length should be a multiple of ATTRIBS_STRIDE = " +
+                                ATTRIBS_STRIDE);
             }
 
             if (index % ATTRIBS_STRIDE != 0) {
                 throw new IllegalArgumentException(
-                    "When filling a directBuffer, index should be a multiple of ATTRIBS_STRIDE = " + ATTRIBS_STRIDE);
+                        "When filling a directBuffer, index should be a multiple of ATTRIBS_STRIDE = " + ATTRIBS_STRIDE);
             }
         }
     }
@@ -1234,25 +1235,25 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
                                                GLBuffer edgesAttributesBuffer,
                                                List<VertexAttribute> attributes) {
         return new GLVertexArrayObject(openGLOptions,
-            VertexBufferBinding.perVertex(meshBuffer,
-                VertexAttribute.floats(Constants.SHADER_VERT_LOCATION, meshFloats)),
-            new VertexBufferBinding(edgesAttributesBuffer, attributes, instanced));
+                VertexBufferBinding.perVertex(meshBuffer,
+                        VertexAttribute.floats(Constants.SHADER_VERT_LOCATION, meshFloats)),
+                new VertexBufferBinding(edgesAttributesBuffer, attributes, instanced));
     }
 
     private GLVertexArrayObject createSelfLoopEdgesVAO(OpenGLOptions openGLOptions, GLBuffer edgesAttributesBuffer) {
-        return createEdgesVAO(openGLOptions, vertexGLBufferSelfLoop, CommonEdgeCircleSelfLoop.VERTEX_FLOATS,
-            edgesAttributesBuffer, CommonEdgeCircleSelfLoop.ATTRIBUTES);
+        return createEdgesVAO(openGLOptions, vertexGLBufferSelfLoop, 2,
+                edgesAttributesBuffer, CommonEdgeCircleSelfLoop.ATTRIBUTES);
     }
 
     private GLVertexArrayObject createUndirectedEdgesVAO(OpenGLOptions openGLOptions,
                                                          GLBuffer edgesAttributesBuffer) {
         return createEdgesVAO(openGLOptions, vertexGLBufferUndirected, CommonEdgeLineUndirected.VERTEX_FLOATS,
-            edgesAttributesBuffer, CommonEdgeLineModel.ATTRIBUTES);
+                edgesAttributesBuffer, CommonEdgeLineModel.ATTRIBUTES);
     }
 
     private GLVertexArrayObject createDirectedEdgesVAO(OpenGLOptions openGLOptions, GLBuffer edgesAttributesBuffer) {
         return createEdgesVAO(openGLOptions, vertexGLBufferDirected, CommonEdgeLineDirected.VERTEX_FLOATS,
-            edgesAttributesBuffer, CommonEdgeLineModel.ATTRIBUTES);
+                edgesAttributesBuffer, CommonEdgeLineModel.ATTRIBUTES);
     }
 
     public void setupSelfLoopVertexArrayAttributes(GL3ES3 gl, EdgeWorldData data) {

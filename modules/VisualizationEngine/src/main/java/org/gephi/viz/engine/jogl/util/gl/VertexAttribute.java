@@ -3,6 +3,8 @@ package org.gephi.viz.engine.jogl.util.gl;
 import static com.jogamp.opengl.GL.GL_FLOAT;
 import static com.jogamp.opengl.GL.GL_UNSIGNED_BYTE;
 
+import java.util.List;
+
 /**
  * One shader input read from a vertex buffer: its attribute location, its number of components and their GL type.
  * <p>
@@ -45,5 +47,31 @@ public record VertexAttribute(int location, int components, int glType) {
      */
     public int byteSize() {
         return components * (glType == GL_UNSIGNED_BYTE ? Byte.BYTES : Float.BYTES);
+    }
+
+    /**
+     * @return total size of the given interleaved attributes, in bytes
+     */
+    public static int byteSize(List<VertexAttribute> attributes) {
+        int size = 0;
+        for (VertexAttribute attribute : attributes) {
+            size += attribute.byteSize();
+        }
+        return size;
+    }
+
+    /**
+     * Number of floats the given interleaved attributes take in a float buffer. A packed color counts as one float.
+     *
+     * @return total size of the attributes, in floats
+     * @throws IllegalArgumentException when the total size is not a whole number of floats
+     */
+    public static int floatCount(List<VertexAttribute> attributes) {
+        final int bytes = byteSize(attributes);
+        if (bytes % Float.BYTES != 0) {
+            throw new IllegalArgumentException(
+                "Attributes take " + bytes + " bytes, which is not a whole number of floats");
+        }
+        return bytes / Float.BYTES;
     }
 }
