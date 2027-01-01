@@ -46,12 +46,15 @@ import java.util.Iterator;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.SwingUtilities;
 import org.gephi.filters.api.PropertyExecutor.Callback;
 import org.gephi.filters.api.Query;
 import org.gephi.filters.spi.FilterProperty;
+import org.gephi.graph.api.Edge;
 import org.gephi.graph.api.Graph;
 import org.gephi.graph.api.GraphModel;
 import org.gephi.graph.api.GraphView;
+import org.gephi.graph.api.Node;
 import org.gephi.utils.progress.Progress;
 import org.gephi.utils.progress.ProgressTicket;
 import org.gephi.utils.progress.ProgressTicketProvider;
@@ -177,41 +180,48 @@ public class FilterThread extends Thread {
     }
 
     private void filter(AbstractQueryImpl query) {
-        FilterProcessor processor = new FilterProcessor();
         GraphModel graphModel = model.getGraphModel();
-        Graph result = processor.process(query, graphModel);
-        if (running) {
-            GraphView view = result.getView();
-            graphModel.setVisibleView(view);
-            GraphView previousResult = model.setCurrentResult(view);
-            if (previousResult != null) {
-                graphModel.destroyView(previousResult);
-            }
-        } else {
-            //destroy view
-            graphModel.destroyView(result.getView());
+        GraphView view = new FilterProcessor().process(query, graphModel).getView();
+        GraphView unused;
+        //setVisibleView() takes the graph's read lock: held already, it doesn't wait for a writer under the model's
+        //lock, so a stop never waits for one either
+        Graph graph = graphModel.getGraph();
+        graph.readLock();
+        try {
+            unused = model.applyResult(this, view, () -> graphModel.setVisibleView(view));
+        } finally {
+            graph.readUnlock();
         }
+        afterApply(view, unused);
     }
 
     private void select(AbstractQueryImpl query) {
-        FilterProcessor processor = new FilterProcessor();
-        GraphModel graphModel = model.getGraphModel();
-        Graph result = processor.process(query, graphModel);
-        if (running) {
-            VisualizationController visController = Lookup.getDefault().lookup(VisualizationController.class);
+        Graph result = new FilterProcessor().process(query, model.getGraphModel());
+        VisualizationController visController = Lookup.getDefault().lookup(VisualizationController.class);
+        //Read before the model's lock, as they take the graph's read lock
+        Node[] nodes = visController != null ? result.getNodes().toArray() : null;
+        Edge[] edges = visController != null ? result.getEdges().toArray() : null;
+        GraphView view = result.getView();
+        afterApply(view, model.applyResult(this, view, () -> {
             if (visController != null) {
-                visController.resetSelection();
-                visController.selectNodes(result.getNodes().toArray());
-                visController.selectEdges(result.getEdges().toArray());
+                //Posted, as listeners are notified: under the model's lock, it comes before the reset of a clear
+                SwingUtilities.invokeLater(() -> {
+                    if (running) {
+                        visController.resetSelection();
+                        visController.selectNodes(nodes);
+                        visController.selectEdges(edges);
+                    }
+                });
             }
-            GraphView view = result.getView();
-            GraphView previousResult = model.setCurrentResult(view);
-            if (previousResult != null) {
-                graphModel.destroyView(previousResult);
-            }
-        } else {
-            //destroy view
-            graphModel.destroyView(result.getView());
+        }));
+    }
+
+    private void afterApply(GraphView view, GraphView unused) {
+        if (unused != view) {
+            model.resultChanged();
+        }
+        if (unused != null) {
+            model.getGraphModel().destroyView(unused);
         }
     }
 
@@ -243,6 +253,10 @@ public class FilterThread extends Thread {
                 model.fireChangeEvent();
             }
         }
+    }
+
+    boolean isRunning() {
+        return running;
     }
 
     public void setRunning(boolean running) {

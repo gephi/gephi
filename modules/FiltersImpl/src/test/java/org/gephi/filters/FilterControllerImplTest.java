@@ -207,6 +207,50 @@ public class FilterControllerImplTest {
         await().atMost(10, TimeUnit.SECONDS).until(result::isDestroyed);
     }
 
+    @Test(timeout = 60_000)
+    public void testClearAsAPassAppliesItsResultShowsTheWholeGraph() throws Exception {
+        BlockingFilter filter = blockingFilter();
+        filterController.filterVisible(new FilterQueryImpl(null, filter));
+        await().atMost(10, TimeUnit.SECONDS).until(() -> filter.inits.get() == 1);
+        FilterThread pass = filterModel.getFilterThread();
+        GraphModel graphModel = filterModel.getGraphModel();
+
+        // A writer that queues for the graph's lock during the computation takes it next, so the pass then waits for
+        // the graph's lock before it applies its result
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Thread writer = new Thread(() -> {
+            Graph graph = graphModel.getGraph();
+            graph.writeLock();
+            try {
+                locked.countDown();
+                release.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            } finally {
+                graph.writeUnlock();
+            }
+        }, "Queued writer");
+        writer.setDaemon(true);
+        writer.start();
+        try {
+            await().atMost(10, TimeUnit.SECONDS).until(() -> writer.getState() == Thread.State.WAITING);
+            filter.permits.release();
+            Assert.assertTrue("The writer didn't get the graph's lock", locked.await(10, TimeUnit.SECONDS));
+            await().atMost(10, TimeUnit.SECONDS).until(() -> pass.getState() == Thread.State.WAITING);
+            Assert.assertNull("Nothing applied yet", filterModel.getCurrentResult());
+
+            filterController.filterVisible(null);
+        } finally {
+            release.countDown();
+        }
+        pass.join(10_000);
+        Assert.assertFalse(pass.isAlive());
+
+        Assert.assertTrue("The stopped pass set its view as visible", graphModel.getVisibleView().isMainView());
+        Assert.assertNull("The stopped pass set its result", filterModel.getCurrentResult());
+    }
+
     private static GraphView awaitVisibleViewReplaced(GraphModel graphModel, GraphView view) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         GraphView visibleView;

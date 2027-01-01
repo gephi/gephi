@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.swing.SwingUtilities;
 import org.gephi.filters.FilterThread.PropertyModifier;
 import org.gephi.filters.api.FilterController;
 import org.gephi.filters.api.FilterModel;
@@ -125,9 +126,12 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
             public void close(Workspace workspace) {
                 FilterModelImpl m = (FilterModelImpl) workspace.getLookup().lookup(FilterModel.class);
                 if (m != null) {
-                    GraphView previousResult = m.setCurrentResult(null);
-                    if (previousResult != null && m.getGraphModel() != null) {
-                        m.getGraphModel().destroyView(previousResult);
+                    GraphView previousResult = m.replaceFilterThread(null, true);
+                    if (previousResult != null) {
+                        m.resultChanged();
+                        if (m.getGraphModel() != null) {
+                            m.getGraphModel().destroyView(previousResult);
+                        }
                     }
                     m.destroy();
                 }
@@ -267,29 +271,29 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
             return;
         }
         model.setFilterState(query != null, false, query);
-
-        if (currentThread != null) {
-            currentThread.setRunning(false);
-            model.setFilterThread(null);
-        }
-        if (query != null) {
-            FilterThread filterThread = new FilterThread(model, (AbstractQueryImpl) query);
-            model.setFilterThread(filterThread);
-            filterThread.setRootQuery((AbstractQueryImpl) query);
-            filterThread.start();
-        } else {
-            model.getGraphModel().setVisibleView(null);
-            destroyLater(model.getGraphModel(), model.setCurrentResult(null));
-        }
+        restart(model, query, query == null);
         fireIfStoppedWhileRunning(model, currentThread);
     }
 
     /**
-     * Destroys the view on another thread, as it waits for the graph's write lock.
+     * Stops the current filter pass and starts one for the query, if not null. Once the pass is stopped, it can't
+     * apply its result anymore. When the result is cleared, the whole graph is visible again.
      */
-    private void destroyLater(GraphModel graphModel, GraphView previousResult) {
-        if (previousResult != null) {
-            viewDestroyer.execute(() -> graphModel.destroyView(previousResult));
+    private void restart(FilterModelImpl model, Query query, boolean clearResult) {
+        FilterThread next = query != null ? new FilterThread(model, (AbstractQueryImpl) query) : null;
+        GraphView previousResult = model.replaceFilterThread(next, clearResult);
+        if (clearResult) {
+            model.getGraphModel().setVisibleView(null);
+            if (previousResult != null) {
+                model.resultChanged();
+                //On another thread, as it waits for the graph's write lock
+                viewDestroyer.execute(() -> model.getGraphModel().destroyView(previousResult));
+            }
+        }
+        if (next != null) {
+            //Started last, so that it can't apply a result before the clear is done
+            next.setRootQuery((AbstractQueryImpl) query);
+            next.start();
         }
     }
 
@@ -323,24 +327,13 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
             return;
         }
         model.setFilterState(false, query != null, query);
+        restart(model, query, true);
 
-        if (currentThread != null) {
-            currentThread.setRunning(false);
-            model.setFilterThread(null);
-        }
-
-        model.getGraphModel().setVisibleView(null);
-        destroyLater(model.getGraphModel(), model.setCurrentResult(null));
-
-        if (query != null) {
-            FilterThread filterThread = new FilterThread(model, (AbstractQueryImpl) query);
-            model.setFilterThread(filterThread);
-            filterThread.setRootQuery((AbstractQueryImpl) query);
-            filterThread.start();
-        } else {
+        if (query == null) {
             VisualizationController visController = Lookup.getDefault().lookup(VisualizationController.class);
             if (visController != null) {
-                visController.resetSelection();
+                //Posted, so that it comes after the selection a stopped pass posted
+                SwingUtilities.invokeLater(visController::resetSelection);
             }
         }
         fireIfStoppedWhileRunning(model, currentThread);
