@@ -7,12 +7,14 @@ import org.gephi.graph.api.Edge;
 import org.gephi.graph.api.Graph;
 import org.gephi.graph.api.GraphModel;
 import org.gephi.io.importer.api.EdgeDirection;
+import org.gephi.io.importer.api.EdgeDraft;
 import org.gephi.io.importer.api.EdgeMergeStrategy;
 import org.gephi.io.importer.api.Issue;
 import org.gephi.io.importer.api.NodeDraft;
 import org.gephi.io.importer.impl.EdgeDraftImpl;
 import org.gephi.io.importer.impl.ImportContainerImpl;
 import org.gephi.io.importer.impl.NodeDraftImpl;
+import org.gephi.io.processor.spi.ProcessorConfigurationException;
 import org.gephi.project.api.Workspace;
 import org.gephi.project.impl.WorkspaceImpl;
 import org.junit.Assert;
@@ -129,5 +131,41 @@ public class AppendProcessorTest {
     private static boolean hasWarning(AppendProcessor processor) {
         return processor.getReport().getIssuesList(Integer.MAX_VALUE).stream()
             .anyMatch(issue -> issue.getLevel() == Issue.Level.WARNING);
+    }
+
+    @Test
+    public void testAppendWithRemovedSelfLoopsStillImports() {
+        Workspace workspace = new WorkspaceImpl(null, 1);
+
+        ImportContainerImpl container = new ImportContainerImpl();
+        NodeDraft a = new NodeDraftImpl(container, "a", 1);
+        NodeDraft b = new NodeDraftImpl(container, "b", 2);
+        container.addNode(a);
+        container.addNode(b);
+        EdgeDraft loop = new EdgeDraftImpl(container, "e1");
+        loop.setSource(a);
+        loop.setTarget(a);
+        container.addEdge(loop);
+        EdgeDraft edge = new EdgeDraftImpl(container, "e2");
+        edge.setSource(a);
+        edge.setTarget(b);
+        container.addEdge(edge);
+        // Self loops are unchecked in the import report after the file was loaded
+        container.setAllowSelfLoop(false);
+
+        AppendProcessor processor = new AppendProcessor();
+        processor.setContainers(new ImportContainerImpl[] {container});
+        processor.setWorkspace(workspace);
+        container.setReport(processor.getReport());
+        container.closeLoader();
+        try {
+            processor.process();
+        } catch (ProcessorConfigurationException e) {
+            Assert.fail("Removed self-loops must not be treated as a configuration mismatch: " + e.getMessage());
+        }
+
+        Graph graph = workspace.getLookup().lookup(GraphModel.class).getGraph();
+        Assert.assertEquals(2, graph.getNodeCount());
+        Assert.assertEquals(1, graph.getEdgeCount());
     }
 }

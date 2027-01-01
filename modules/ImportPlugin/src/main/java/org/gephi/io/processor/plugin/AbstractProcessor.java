@@ -552,6 +552,7 @@ public abstract class AbstractProcessor implements Processor, LongTask {
                                                         Workspace workspace) {
         GraphController graphController = Lookup.getDefault().lookup(GraphController.class);
         Configuration existingConfig = graphController.getGraphModel(workspace).getConfiguration();
+        boolean mismatch = false;
 
         if (container.isDynamicGraph() || container.hasDynamicAttributes()) {
             if (newConfig.getTimeRepresentation() != existingConfig.getTimeRepresentation()) {
@@ -561,6 +562,7 @@ public abstract class AbstractProcessor implements Processor, LongTask {
                     existingConfig.getTimeRepresentation().name()
                 );
                 report.logIssue(new Issue(message, Issue.Level.SEVERE));
+                mismatch = true;
             }
         }
 
@@ -571,6 +573,7 @@ public abstract class AbstractProcessor implements Processor, LongTask {
                 existingConfig.getEdgeWeightType().getSimpleName()
             );
             report.logIssue(new Issue(message, Issue.Level.SEVERE));
+            mismatch = true;
         }
 
         if (container.getEdgeTypeLabelClass() != null &&
@@ -581,6 +584,7 @@ public abstract class AbstractProcessor implements Processor, LongTask {
                 container.getEdgeTypeLabelClass().getSimpleName()
             );
             report.logIssue(new Issue(message, Issue.Level.SEVERE));
+            mismatch = true;
         }
 
         if (!newConfig.getNodeIdType().equals(existingConfig.getNodeIdType())) {
@@ -590,6 +594,7 @@ public abstract class AbstractProcessor implements Processor, LongTask {
                 existingConfig.getNodeIdType().getSimpleName()
             );
             report.logIssue(new Issue(message, Issue.Level.SEVERE));
+            mismatch = true;
         }
 
         if (!newConfig.getEdgeIdType().equals(existingConfig.getEdgeIdType())) {
@@ -599,9 +604,10 @@ public abstract class AbstractProcessor implements Processor, LongTask {
                 existingConfig.getEdgeIdType().getSimpleName()
             );
             report.logIssue(new Issue(message, Issue.Level.SEVERE));
+            mismatch = true;
         }
 
-        if (report.hasIssues()) {
+        if (mismatch) {
             throw new ProcessorConfigurationException(
                 "Processor configuration does not match existing workspace configuration. See report for details.");
         }
