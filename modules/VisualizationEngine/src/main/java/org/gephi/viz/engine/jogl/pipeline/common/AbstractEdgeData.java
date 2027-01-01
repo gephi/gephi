@@ -6,6 +6,7 @@ import com.jogamp.newt.event.NEWTEvent;
 import com.jogamp.opengl.GL;
 import com.jogamp.opengl.GL3ES3;
 import java.nio.FloatBuffer;
+import java.util.List;
 import org.gephi.graph.api.Edge;
 import org.gephi.graph.api.Node;
 import org.gephi.graph.api.Rect2D;
@@ -30,15 +31,16 @@ import org.gephi.viz.engine.jogl.models.mesh.NodeDiskVertexMeshGenerator;
 import org.gephi.viz.engine.jogl.util.ManagedDirectBuffer;
 import org.gephi.viz.engine.jogl.util.Mesh;
 import org.gephi.viz.engine.jogl.util.gl.GLBuffer;
-import org.gephi.viz.engine.jogl.util.gl.vao.DirectedEdgesVAO;
-import org.gephi.viz.engine.jogl.util.gl.vao.SelfLoopEdgesVAO;
-import org.gephi.viz.engine.jogl.util.gl.vao.UndirectedEdgesVAO;
+import org.gephi.viz.engine.jogl.util.gl.GLVertexArrayObject;
+import org.gephi.viz.engine.jogl.util.gl.VertexAttribute;
+import org.gephi.viz.engine.jogl.util.gl.VertexBufferBinding;
 import org.gephi.viz.engine.pipeline.RenderingLayer;
 import org.gephi.viz.engine.pipeline.common.InstanceCounter;
 import org.gephi.viz.engine.status.GraphRenderingOptions;
 import org.gephi.viz.engine.status.GraphSelection;
 import org.gephi.viz.engine.structure.GraphIndex;
 import org.gephi.viz.engine.util.gl.Constants;
+import org.gephi.viz.engine.util.gl.OpenGLOptions;
 import org.gephi.viz.engine.util.structure.EdgesCallback;
 import org.gephi.viz.engine.util.structure.NodesCallback;
 
@@ -1221,21 +1223,41 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         return Float.intBitsToFloat(colorInt);
     }
 
-    private UndirectedEdgesVAO undirectedEdgesVAO;
-    private UndirectedEdgesVAO undirectedEdgesVAOSecondary;
-    private DirectedEdgesVAO directedEdgesVAO;
-    private DirectedEdgesVAO directedEdgesVAOSecondary;
-    private SelfLoopEdgesVAO selfLoopEdgesVAO;
-    private SelfLoopEdgesVAO selfLoopEdgesVAOSecondary;
+    private GLVertexArrayObject undirectedEdgesVAO;
+    private GLVertexArrayObject undirectedEdgesVAOSecondary;
+    private GLVertexArrayObject directedEdgesVAO;
+    private GLVertexArrayObject directedEdgesVAOSecondary;
+    private GLVertexArrayObject selfLoopEdgesVAO;
+    private GLVertexArrayObject selfLoopEdgesVAOSecondary;
+
+    private GLVertexArrayObject createEdgesVAO(OpenGLOptions openGLOptions, GLBuffer meshBuffer, int meshFloats,
+                                               GLBuffer edgesAttributesBuffer,
+                                               List<VertexAttribute> attributes) {
+        return new GLVertexArrayObject(openGLOptions,
+            VertexBufferBinding.perVertex(meshBuffer,
+                VertexAttribute.floats(Constants.SHADER_VERT_LOCATION, meshFloats)),
+            new VertexBufferBinding(edgesAttributesBuffer, attributes, instanced));
+    }
+
+    private GLVertexArrayObject createSelfLoopEdgesVAO(OpenGLOptions openGLOptions, GLBuffer edgesAttributesBuffer) {
+        return createEdgesVAO(openGLOptions, vertexGLBufferSelfLoop, CommonEdgeCircleSelfLoop.VERTEX_FLOATS,
+            edgesAttributesBuffer, CommonEdgeCircleSelfLoop.ATTRIBUTES);
+    }
+
+    private GLVertexArrayObject createUndirectedEdgesVAO(OpenGLOptions openGLOptions,
+                                                         GLBuffer edgesAttributesBuffer) {
+        return createEdgesVAO(openGLOptions, vertexGLBufferUndirected, CommonEdgeLineUndirected.VERTEX_FLOATS,
+            edgesAttributesBuffer, CommonEdgeLineModel.ATTRIBUTES);
+    }
+
+    private GLVertexArrayObject createDirectedEdgesVAO(OpenGLOptions openGLOptions, GLBuffer edgesAttributesBuffer) {
+        return createEdgesVAO(openGLOptions, vertexGLBufferDirected, CommonEdgeLineDirected.VERTEX_FLOATS,
+            edgesAttributesBuffer, CommonEdgeLineModel.ATTRIBUTES);
+    }
 
     public void setupSelfLoopVertexArrayAttributes(GL3ES3 gl, EdgeWorldData data) {
         if (selfLoopEdgesVAO == null) {
-            selfLoopEdgesVAO = new SelfLoopEdgesVAO(
-                data.getOpenGLOptions(),
-                vertexGLBufferSelfLoop,
-                attributesGLBufferSelfLoop,
-                instanced
-            );
+            selfLoopEdgesVAO = createSelfLoopEdgesVAO(data.getOpenGLOptions(), attributesGLBufferSelfLoop);
         }
 
         selfLoopEdgesVAO.use(gl);
@@ -1243,12 +1265,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
     public void setupSelfLoopVertexArrayAttributesSecondary(GL3ES3 gl, EdgeWorldData data) {
         if (selfLoopEdgesVAOSecondary == null) {
-            selfLoopEdgesVAOSecondary = new SelfLoopEdgesVAO(
-                data.getOpenGLOptions(),
-                vertexGLBufferSelfLoop,
-                attributesGLBufferSelfLoopSecondary,
-                instanced
-            );
+            selfLoopEdgesVAOSecondary = createSelfLoopEdgesVAO(data.getOpenGLOptions(), attributesGLBufferSelfLoopSecondary);
         }
 
         selfLoopEdgesVAOSecondary.use(gl);
@@ -1256,12 +1273,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
     public void setupUndirectedVertexArrayAttributes(GL3ES3 gl, EdgeWorldData data) {
         if (undirectedEdgesVAO == null) {
-            undirectedEdgesVAO = new UndirectedEdgesVAO(
-                data.getOpenGLOptions(),
-                vertexGLBufferUndirected,
-                attributesGLBufferUndirected,
-                instanced
-            );
+            undirectedEdgesVAO = createUndirectedEdgesVAO(data.getOpenGLOptions(), attributesGLBufferUndirected);
         }
 
         undirectedEdgesVAO.use(gl);
@@ -1270,12 +1282,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     public void setupUndirectedVertexArrayAttributesSecondary(GL3ES3 gl,
                                                               EdgeWorldData data) {
         if (undirectedEdgesVAOSecondary == null) {
-            undirectedEdgesVAOSecondary = new UndirectedEdgesVAO(
-                data.getOpenGLOptions(),
-                vertexGLBufferUndirected,
-                attributesGLBufferUndirectedSecondary,
-                instanced
-            );
+            undirectedEdgesVAOSecondary = createUndirectedEdgesVAO(data.getOpenGLOptions(), attributesGLBufferUndirectedSecondary);
         }
 
         undirectedEdgesVAOSecondary.use(gl);
@@ -1303,12 +1310,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
 
     public void setupDirectedVertexArrayAttributes(GL3ES3 gl, EdgeWorldData data) {
         if (directedEdgesVAO == null) {
-            directedEdgesVAO = new DirectedEdgesVAO(
-                data.getOpenGLOptions(),
-                vertexGLBufferDirected,
-                attributesGLBufferDirected,
-                instanced
-            );
+            directedEdgesVAO = createDirectedEdgesVAO(data.getOpenGLOptions(), attributesGLBufferDirected);
         }
 
         directedEdgesVAO.use(gl);
@@ -1317,12 +1319,7 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
     public void setupDirectedVertexArrayAttributesSecondary(GL3ES3 gl,
                                                             EdgeWorldData data) {
         if (directedEdgesVAOSecondary == null) {
-            directedEdgesVAOSecondary = new DirectedEdgesVAO(
-                data.getOpenGLOptions(),
-                vertexGLBufferDirected,
-                attributesGLBufferDirectedSecondary,
-                instanced
-            );
+            directedEdgesVAOSecondary = createDirectedEdgesVAO(data.getOpenGLOptions(), attributesGLBufferDirectedSecondary);
         }
 
         directedEdgesVAOSecondary.use(gl);

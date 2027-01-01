@@ -23,12 +23,13 @@ import org.gephi.viz.engine.jogl.util.ManagedDirectBuffer;
 import org.gephi.viz.engine.jogl.util.gl.GLBufferMutable;
 import org.gephi.viz.engine.jogl.util.gl.GLShaderProgram;
 import org.gephi.viz.engine.jogl.util.gl.GLVertexArrayObject;
+import org.gephi.viz.engine.jogl.util.gl.VertexAttribute;
+import org.gephi.viz.engine.jogl.util.gl.VertexBufferBinding;
 import org.gephi.viz.engine.pipeline.PipelineCategory;
 import org.gephi.viz.engine.pipeline.RenderingLayer;
 import org.gephi.viz.engine.spi.Renderer;
 import org.gephi.viz.engine.status.GraphSelection;
 import org.gephi.viz.engine.util.gl.Constants;
-import org.gephi.viz.engine.util.gl.OpenGLOptions;
 import org.joml.Vector2f;
 
 public class RectangleSelectionArrayDraw implements Renderer<JOGLRenderingTarget, VoidWorldData> {
@@ -42,7 +43,7 @@ public class RectangleSelectionArrayDraw implements Renderer<JOGLRenderingTarget
     private final int[] bufferName = new int[1];
     private ManagedDirectBuffer rectangleVertexDataBuffer;
     private GLBufferMutable vertexGLBuffer;
-    private SelectionRectangleVAO vao;
+    private GLVertexArrayObject vao;
 
     public RectangleSelectionArrayDraw(VizEngine<JOGLRenderingTarget, NEWTEvent> engine) {
         this.engine = engine;
@@ -83,8 +84,9 @@ public class RectangleSelectionArrayDraw implements Renderer<JOGLRenderingTarget
             GLBufferMutable.GL_BUFFER_USAGE_DYNAMIC_DRAW);
         vertexGLBuffer.unbind(gl);
 
-        vao = new SelectionRectangleVAO(
-            engine.getOpenGLOptions()
+        vao = new GLVertexArrayObject(
+            engine.getOpenGLOptions(),
+            VertexBufferBinding.perVertex(vertexGLBuffer, VertexAttribute.floats(SHADER_VERT_LOCATION, VERTEX_FLOATS))
         );
     }
 
@@ -230,33 +232,5 @@ public class RectangleSelectionArrayDraw implements Renderer<JOGLRenderingTarget
     @Override
     public EnumSet<RenderingLayer> getLayers() {
         return EnumSet.of(RenderingLayer.FRONT4);
-    }
-
-    private class SelectionRectangleVAO extends GLVertexArrayObject {
-
-        public SelectionRectangleVAO(OpenGLOptions openGLOptions) {
-            super(openGLOptions);
-        }
-
-        @Override
-        protected void configure(GL3ES3 gl) {
-            vertexGLBuffer.bind(gl);
-            {
-                gl.glVertexAttribPointer(SHADER_VERT_LOCATION, VERTEX_FLOATS, GL_FLOAT, false, 0, 0);
-            }
-            vertexGLBuffer.unbind(gl);
-        }
-
-        @Override
-        protected int[] getUsedAttributeLocations() {
-            return new int[] {
-                SHADER_VERT_LOCATION
-            };
-        }
-
-        @Override
-        protected int[] getInstancedAttributeLocations() {
-            return null;
-        }
     }
 }

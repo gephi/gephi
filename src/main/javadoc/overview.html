@@ -15,6 +15,12 @@
         </p>
         <hr>
         <h2>API Changes</h2>
+        <h3>0.11.5</h3>
+        <h4>Visualization Engine</h4>
+        <ul>
+            <li><code>GLVertexArrayObject</code> is now a <code>final</code> class built from a description of its buffers: <code>new GLVertexArrayObject(openGLOptions, VertexBufferBinding...)</code>. Each <code>VertexBufferBinding</code> holds a buffer, its interleaved <code>VertexAttribute</code>s in buffer order, and whether they are read per vertex or per instance. The abstract <code>configure()</code>, <code>getUsedAttributeLocations()</code> and <code>getInstancedAttributeLocations()</code> methods were removed, so subclasses must describe their layout with bindings instead.</li>
+            <li>The node, edge and self-loop attribute layouts are available as <code>CommonNodeDiskModel.ATTRIBUTES</code>, <code>CommonEdgeLineModel.ATTRIBUTES</code> and <code>CommonEdgeCircleSelfLoop.ATTRIBUTES</code>.</li>
+        </ul>
         <h3>0.11.0</h3>
         <h4>ProjectAPI</h4>
         <ul>

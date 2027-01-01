@@ -25,7 +25,9 @@ import org.gephi.viz.engine.jogl.util.ManagedDirectBuffer;
 import org.gephi.viz.engine.jogl.util.Mesh;
 import org.gephi.viz.engine.jogl.util.gl.GLBuffer;
 import org.gephi.viz.engine.jogl.util.gl.GLBufferMutable;
-import org.gephi.viz.engine.jogl.util.gl.vao.NodesVAO;
+import org.gephi.viz.engine.jogl.util.gl.GLVertexArrayObject;
+import org.gephi.viz.engine.jogl.util.gl.VertexAttribute;
+import org.gephi.viz.engine.jogl.util.gl.VertexBufferBinding;
 import org.gephi.viz.engine.pipeline.RenderingLayer;
 import org.gephi.viz.engine.pipeline.common.InstanceCounter;
 import org.gephi.viz.engine.status.GraphRenderingOptions;
@@ -408,14 +410,25 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
         commandsBufferBatch[index + 3] = instanceId;//base instance
     }
 
-    private NodesVAO nodesVAO;
-    private NodesVAO nodesVAOSecondary;
+    private GLVertexArrayObject nodesVAO;
+    private GLVertexArrayObject nodesVAOSecondary;
+
+    private GLVertexArrayObject createNodesVAO(OpenGLOptions openGLOptions, GLBuffer nodesAttributesBuffer) {
+        final VertexBufferBinding mesh = VertexBufferBinding.perVertex(vertexGLBuffer,
+            VertexAttribute.floats(Constants.SHADER_VERT_LOCATION, CommonNodeDiskModel.VERTEX_FLOATS));
+
+        if (!instancedRendering) {
+            // Without instancing, node attributes are passed as uniforms and there is no attributes buffer
+            return new GLVertexArrayObject(openGLOptions, mesh);
+        }
+
+        return new GLVertexArrayObject(openGLOptions, mesh,
+            VertexBufferBinding.perInstance(nodesAttributesBuffer, CommonNodeDiskModel.ATTRIBUTES));
+    }
 
     public void setupVertexArrayAttributes(GL3ES3 gl, NodeWorldData data) {
         if (nodesVAO == null) {
-            nodesVAO = new NodesVAO(data.getOpenGLOptions(),
-                vertexGLBuffer, attributesGLBuffer, instancedRendering
-            );
+            nodesVAO = createNodesVAO(data.getOpenGLOptions(), attributesGLBuffer);
         }
 
         nodesVAO.use(gl);
@@ -423,9 +436,7 @@ public abstract class AbstractNodeData extends AbstractSelectionData {
 
     public void setupSecondaryVertexArrayAttributes(GL3ES3 gl, NodeWorldData data) {
         if (nodesVAOSecondary == null) {
-            nodesVAOSecondary = new NodesVAO(data.getOpenGLOptions(),
-                vertexGLBuffer, attributesGLBufferSecondary, instancedRendering
-            );
+            nodesVAOSecondary = createNodesVAO(data.getOpenGLOptions(), attributesGLBufferSecondary);
         }
 
         nodesVAOSecondary.use(gl);
