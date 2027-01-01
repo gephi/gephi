@@ -160,9 +160,9 @@ public class StatisticsFrontEnd extends javax.swing.JPanel {
             busyLabel.setBusy(true);
             reportButton.setEnabled(false);
             resultLabel.setText("");
-            if (currentStatistics == null) {
-                currentStatistics = currentModel.getRunning(statisticsUI);
-            }
+            // The shown workspace's own run: the panel is shared by all workspaces, so the instance kept from a
+            // previous model can be the run of another workspace
+            currentStatistics = currentModel.getRunning(statisticsUI);
         } else {
             runButton.setText(RUN);
             //runButton.setIcon(RUN_ICON);
