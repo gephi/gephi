@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.swing.SwingUtilities;
 import org.gephi.filters.FilterThread.PropertyModifier;
 import org.gephi.filters.api.FilterController;
 import org.gephi.filters.api.FilterModel;
@@ -331,7 +332,8 @@ public class FilterControllerImpl implements FilterController, PropertyExecutor,
         if (query == null) {
             VisualizationController visController = Lookup.getDefault().lookup(VisualizationController.class);
             if (visController != null) {
-                visController.resetSelection();
+                //Posted, so that it comes after the selection a stopped pass posted
+                SwingUtilities.invokeLater(visController::resetSelection);
             }
         }
         fireIfStoppedWhileRunning(model, currentThread);

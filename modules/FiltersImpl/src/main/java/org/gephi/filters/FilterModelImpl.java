@@ -287,7 +287,7 @@ public class FilterModelImpl implements FilterModel, Model {
         return filterThread;
     }
 
-    public void setFilterThread(FilterThread filterThread) {
+    void setFilterThread(FilterThread filterThread) {
         this.filterThread = filterThread;
     }
 

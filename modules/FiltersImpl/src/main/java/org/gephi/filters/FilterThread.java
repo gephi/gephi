@@ -46,6 +46,7 @@ import java.util.Iterator;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.SwingUtilities;
 import org.gephi.filters.api.PropertyExecutor.Callback;
 import org.gephi.filters.api.Query;
 import org.gephi.filters.spi.FilterProperty;
@@ -203,9 +204,14 @@ public class FilterThread extends Thread {
         GraphView view = result.getView();
         afterApply(view, model.applyResult(this, view, () -> {
             if (visController != null) {
-                visController.resetSelection();
-                visController.selectNodes(nodes);
-                visController.selectEdges(edges);
+                //Posted, as listeners are notified: under the model's lock, it comes before the reset of a clear
+                SwingUtilities.invokeLater(() -> {
+                    if (running) {
+                        visController.resetSelection();
+                        visController.selectNodes(nodes);
+                        visController.selectEdges(edges);
+                    }
+                });
             }
         }));
     }
