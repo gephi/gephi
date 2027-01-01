@@ -1,15 +1,6 @@
 package org.gephi.viz.engine.jogl.pipeline.common;
 
 import static com.jogamp.opengl.GL.GL_FLOAT;
-import static com.jogamp.opengl.GL.GL_UNSIGNED_BYTE;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_COLOR_LOCATION;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_POSITION_LOCATION;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_POSITION_TARGET_LOCATION;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_SELFLOOP_NODE_SIZE_LOCATION;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_SIZE_LOCATION;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_SOURCE_SIZE_LOCATION;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_TARGET_SIZE_LOCATION;
-import static org.gephi.viz.engine.util.gl.Constants.SHADER_VERT_LOCATION;
 
 import com.jogamp.newt.event.NEWTEvent;
 import com.jogamp.opengl.GL;
@@ -39,14 +30,15 @@ import org.gephi.viz.engine.jogl.models.mesh.NodeDiskVertexMeshGenerator;
 import org.gephi.viz.engine.jogl.util.ManagedDirectBuffer;
 import org.gephi.viz.engine.jogl.util.Mesh;
 import org.gephi.viz.engine.jogl.util.gl.GLBuffer;
-import org.gephi.viz.engine.jogl.util.gl.GLVertexArrayObject;
+import org.gephi.viz.engine.jogl.util.gl.vao.DirectedEdgesVAO;
+import org.gephi.viz.engine.jogl.util.gl.vao.SelfLoopEdgesVAO;
+import org.gephi.viz.engine.jogl.util.gl.vao.UndirectedEdgesVAO;
 import org.gephi.viz.engine.pipeline.RenderingLayer;
 import org.gephi.viz.engine.pipeline.common.InstanceCounter;
 import org.gephi.viz.engine.status.GraphRenderingOptions;
 import org.gephi.viz.engine.status.GraphSelection;
 import org.gephi.viz.engine.structure.GraphIndex;
 import org.gephi.viz.engine.util.gl.Constants;
-import org.gephi.viz.engine.util.gl.OpenGLOptions;
 import org.gephi.viz.engine.util.structure.EdgesCallback;
 import org.gephi.viz.engine.util.structure.NodesCallback;
 
@@ -1240,7 +1232,9 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (selfLoopEdgesVAO == null) {
             selfLoopEdgesVAO = new SelfLoopEdgesVAO(
                 data.getOpenGLOptions(),
-                attributesGLBufferSelfLoop
+                vertexGLBufferSelfLoop,
+                attributesGLBufferSelfLoop,
+                instanced
             );
         }
 
@@ -1251,7 +1245,9 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (selfLoopEdgesVAOSecondary == null) {
             selfLoopEdgesVAOSecondary = new SelfLoopEdgesVAO(
                 data.getOpenGLOptions(),
-                attributesGLBufferSelfLoopSecondary
+                vertexGLBufferSelfLoop,
+                attributesGLBufferSelfLoopSecondary,
+                instanced
             );
         }
 
@@ -1262,7 +1258,9 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (undirectedEdgesVAO == null) {
             undirectedEdgesVAO = new UndirectedEdgesVAO(
                 data.getOpenGLOptions(),
-                attributesGLBufferUndirected
+                vertexGLBufferUndirected,
+                attributesGLBufferUndirected,
+                instanced
             );
         }
 
@@ -1274,7 +1272,9 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (undirectedEdgesVAOSecondary == null) {
             undirectedEdgesVAOSecondary = new UndirectedEdgesVAO(
                 data.getOpenGLOptions(),
-                attributesGLBufferUndirectedSecondary
+                vertexGLBufferUndirected,
+                attributesGLBufferUndirectedSecondary,
+                instanced
             );
         }
 
@@ -1305,7 +1305,9 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (directedEdgesVAO == null) {
             directedEdgesVAO = new DirectedEdgesVAO(
                 data.getOpenGLOptions(),
-                attributesGLBufferDirected
+                vertexGLBufferDirected,
+                attributesGLBufferDirected,
+                instanced
             );
         }
 
@@ -1317,7 +1319,9 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         if (directedEdgesVAOSecondary == null) {
             directedEdgesVAOSecondary = new DirectedEdgesVAO(
                 data.getOpenGLOptions(),
-                attributesGLBufferDirectedSecondary
+                vertexGLBufferDirected,
+                attributesGLBufferDirectedSecondary,
+                instanced
             );
         }
 
@@ -1436,242 +1440,6 @@ public abstract class AbstractEdgeData extends AbstractSelectionData {
         edgeCircleSelfLoopSelectionUnselected.destroy(gl.getGL3ES3());
 
         edgesCallback.reset();
-    }
-
-    private class SelfLoopEdgesVAO extends GLVertexArrayObject {
-
-        private final GLBuffer attributesBuffer;
-
-        public SelfLoopEdgesVAO(OpenGLOptions openGLOptions,
-                                GLBuffer attributesBuffer) {
-            super(openGLOptions);
-            this.attributesBuffer = attributesBuffer;
-        }
-
-        @Override
-        protected void configure(GL3ES3 gl) {
-            vertexGLBufferSelfLoop.bind(gl);
-            {
-                gl.glVertexAttribPointer(SHADER_VERT_LOCATION, CommonEdgeCircleSelfLoop.VERTEX_FLOATS, GL_FLOAT,
-                    false,
-                    0, 0);
-            }
-            vertexGLBufferSelfLoop.unbind(gl);
-
-            this.attributesBuffer.bind(gl);
-            {
-                int stride = ATTRIBS_STRIDE_SELFLOOP * Float.BYTES;
-                int offset = 0;
-                gl.glVertexAttribPointer(SHADER_POSITION_LOCATION, CommonEdgeCircleSelfLoop.POSITION_FLOATS,
-                    GL_FLOAT, false,
-                    stride, offset);
-                offset += CommonEdgeCircleSelfLoop.POSITION_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_COLOR_LOCATION,
-                    CommonEdgeCircleSelfLoop.COLOR_FLOATS * Float.BYTES,
-                    GL_UNSIGNED_BYTE,
-                    false, stride, offset);
-                offset += CommonEdgeCircleSelfLoop.COLOR_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_SIZE_LOCATION, CommonEdgeCircleSelfLoop.SIZE_FLOATS, GL_FLOAT,
-                    false, stride,
-                    offset);
-                offset += CommonEdgeCircleSelfLoop.SIZE_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_SELFLOOP_NODE_SIZE_LOCATION,
-                    CommonEdgeCircleSelfLoop.NODE_SIZE_FLOATS, GL_FLOAT, false, stride, offset);
-
-
-            }
-            this.attributesBuffer.unbind(gl);
-        }
-
-        @Override
-        protected int[] getUsedAttributeLocations() {
-            return new int[] {
-                SHADER_VERT_LOCATION,
-                SHADER_POSITION_LOCATION,
-                SHADER_COLOR_LOCATION,
-                SHADER_SIZE_LOCATION,
-                SHADER_SELFLOOP_NODE_SIZE_LOCATION
-            };
-        }
-
-        @Override
-        protected int[] getInstancedAttributeLocations() {
-            if (instanced) {
-                return new int[] {
-                    SHADER_POSITION_LOCATION,
-                    SHADER_COLOR_LOCATION,
-                    SHADER_SIZE_LOCATION,
-                    SHADER_SELFLOOP_NODE_SIZE_LOCATION
-
-                };
-            } else {
-                return null;
-            }
-        }
-
-    }
-
-    private class UndirectedEdgesVAO extends GLVertexArrayObject {
-
-        private final GLBuffer attributesBuffer;
-
-        public UndirectedEdgesVAO(OpenGLOptions openGLOptions,
-                                  GLBuffer attributesBuffer) {
-            super(openGLOptions);
-            this.attributesBuffer = attributesBuffer;
-        }
-
-        @Override
-        protected void configure(GL3ES3 gl) {
-            vertexGLBufferUndirected.bind(gl);
-            {
-                gl.glVertexAttribPointer(SHADER_VERT_LOCATION, CommonEdgeLineUndirected.VERTEX_FLOATS, GL_FLOAT, false,
-                    0, 0);
-            }
-            vertexGLBufferUndirected.unbind(gl);
-
-            attributesBuffer.bind(gl);
-            {
-                final int stride = ATTRIBS_STRIDE * Float.BYTES;
-                int offset = 0;
-                gl.glVertexAttribPointer(SHADER_POSITION_LOCATION, CommonEdgeLineUndirected.POSITION_SOURCE_FLOATS,
-                    GL_FLOAT, false, stride, offset);
-                offset += CommonEdgeLineUndirected.POSITION_SOURCE_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_POSITION_TARGET_LOCATION,
-                    CommonEdgeLineUndirected.POSITION_TARGET_FLOATS, GL_FLOAT, false, stride, offset);
-                offset += CommonEdgeLineUndirected.POSITION_TARGET_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_SIZE_LOCATION, CommonEdgeLineUndirected.SIZE_FLOATS, GL_FLOAT, false,
-                    stride, offset);
-                offset += CommonEdgeLineUndirected.SIZE_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_COLOR_LOCATION, CommonEdgeLineUndirected.COLOR_FLOATS * Float.BYTES,
-                    GL_UNSIGNED_BYTE, false, stride, offset);
-                offset += CommonEdgeLineUndirected.COLOR_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_SOURCE_SIZE_LOCATION, CommonEdgeLineUndirected.SOURCE_SIZE_FLOATS,
-                    GL_FLOAT, false, stride, offset);
-                offset += CommonEdgeLineUndirected.SOURCE_SIZE_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_TARGET_SIZE_LOCATION, CommonEdgeLineUndirected.TARGET_SIZE_FLOATS,
-                    GL_FLOAT, false, stride, offset);
-            }
-            attributesBuffer.unbind(gl);
-        }
-
-        @Override
-        protected int[] getUsedAttributeLocations() {
-            return new int[] {
-                SHADER_VERT_LOCATION,
-                SHADER_POSITION_LOCATION,
-                SHADER_POSITION_TARGET_LOCATION,
-                SHADER_SIZE_LOCATION,
-                SHADER_COLOR_LOCATION,
-                SHADER_SOURCE_SIZE_LOCATION,
-                SHADER_TARGET_SIZE_LOCATION
-            };
-        }
-
-        @Override
-        protected int[] getInstancedAttributeLocations() {
-            if (instanced) {
-                return new int[] {
-                    SHADER_POSITION_LOCATION,
-                    SHADER_POSITION_TARGET_LOCATION,
-                    SHADER_SIZE_LOCATION,
-                    SHADER_COLOR_LOCATION,
-                    SHADER_SOURCE_SIZE_LOCATION,
-                    SHADER_TARGET_SIZE_LOCATION
-                };
-            } else {
-                return null;
-            }
-        }
-
-    }
-
-    private class DirectedEdgesVAO extends GLVertexArrayObject {
-
-        private final GLBuffer attributesBuffer;
-
-        public DirectedEdgesVAO(OpenGLOptions openGLOptions,
-                                GLBuffer attributesBuffer) {
-            super(openGLOptions);
-            this.attributesBuffer = attributesBuffer;
-        }
-
-        @Override
-        protected void configure(GL3ES3 gl) {
-            vertexGLBufferDirected.bind(gl);
-            {
-
-                gl.glVertexAttribPointer(SHADER_VERT_LOCATION, CommonEdgeLineDirected.VERTEX_FLOATS, GL_FLOAT, false, 0,
-                    0);
-            }
-            vertexGLBufferDirected.unbind(gl);
-
-            attributesBuffer.bind(gl);
-            {
-                int stride = ATTRIBS_STRIDE * Float.BYTES;
-                int offset = 0;
-                gl.glVertexAttribPointer(SHADER_POSITION_LOCATION, CommonEdgeLineDirected.POSITION_SOURCE_FLOATS,
-                    GL_FLOAT, false, stride, offset);
-                offset += CommonEdgeLineDirected.POSITION_SOURCE_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_POSITION_TARGET_LOCATION, CommonEdgeLineDirected.POSITION_TARGET_FLOATS,
-                    GL_FLOAT, false, stride, offset);
-                offset += CommonEdgeLineDirected.POSITION_TARGET_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_SIZE_LOCATION, CommonEdgeLineDirected.SIZE_FLOATS, GL_FLOAT, false,
-                    stride, offset);
-                offset += CommonEdgeLineDirected.SIZE_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_COLOR_LOCATION, CommonEdgeLineDirected.COLOR_FLOATS * Float.BYTES,
-                    GL_UNSIGNED_BYTE, false, stride, offset);
-                offset += CommonEdgeLineDirected.COLOR_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_SOURCE_SIZE_LOCATION, CommonEdgeLineDirected.SOURCE_SIZE_FLOATS,
-                    GL_FLOAT, false, stride, offset);
-                offset += CommonEdgeLineDirected.SOURCE_SIZE_FLOATS * Float.BYTES;
-
-                gl.glVertexAttribPointer(SHADER_TARGET_SIZE_LOCATION, CommonEdgeLineDirected.TARGET_SIZE_FLOATS,
-                    GL_FLOAT, false, stride, offset);
-            }
-            attributesBuffer.unbind(gl);
-        }
-
-        @Override
-        protected int[] getUsedAttributeLocations() {
-            return new int[] {
-                SHADER_VERT_LOCATION,
-                SHADER_POSITION_LOCATION,
-                SHADER_POSITION_TARGET_LOCATION,
-                SHADER_SIZE_LOCATION,
-                SHADER_COLOR_LOCATION,
-                SHADER_SOURCE_SIZE_LOCATION,
-                SHADER_TARGET_SIZE_LOCATION
-            };
-        }
-
-        @Override
-        protected int[] getInstancedAttributeLocations() {
-            if (instanced) {
-                return new int[] {
-                    SHADER_POSITION_LOCATION,
-                    SHADER_POSITION_TARGET_LOCATION,
-                    SHADER_SIZE_LOCATION,
-                    SHADER_COLOR_LOCATION,
-                    SHADER_SOURCE_SIZE_LOCATION,
-                    SHADER_TARGET_SIZE_LOCATION
-                };
-            } else {
-                return null;
-            }
-        }
     }
 
     public EdgesCallback getEdgesCallback() {
