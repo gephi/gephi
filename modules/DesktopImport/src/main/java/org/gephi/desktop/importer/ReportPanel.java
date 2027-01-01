@@ -221,6 +221,10 @@ public class ReportPanel extends javax.swing.JPanel {
                 for (Container container : containers) {
                     container.getLoader().setEdgesMergeStrategy(strategy);
                 }
+                if (e.getStateChange() == ItemEvent.SELECTED) {
+                    // Refresh stats, the edge count depends on the strategy
+                    fillStats(containers);
+                }
             }
         });
 
@@ -502,8 +506,9 @@ public class ReportPanel extends javax.swing.JPanel {
                 for (Container container : containers) {
                     nodeCount += container.getUnloader().getNodeCount();
                     edgeCount += container.getUnloader().getEdgeCount();
-                    if (container.getUnloader().getEdgeDefault().equals(EdgeDirectionDefault.UNDIRECTED)) {
-                        // Discount mutual edges as they will be discarded
+                    if (container.getUnloader().getEdgeDefault().equals(EdgeDirectionDefault.UNDIRECTED) &&
+                        container.getUnloader().getEdgesMergeStrategy() != EdgeMergeStrategy.NO_MERGE) {
+                        // Discount mutual edges as they will be merged
                         edgeCount -= container.getUnloader().getMutualEdgeCount();
                     }
                     dynamic |= container.isDynamicGraph();

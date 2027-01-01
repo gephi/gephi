@@ -817,28 +817,6 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
             ), Level.WARNING));
         }
 
-        if (directedEdgesCount > 0 && edgeDefault.equals(EdgeDirectionDefault.UNDIRECTED)) {
-            int mutualEdgesRemoved = 0;
-
-            //Force undirected
-            for (EdgeDraftImpl edge : edgeList.toArray(new EdgeDraftImpl[0])) {
-                final boolean notAlreadyRemoved = edge != null
-                    && edgeMap.containsKey(edge.getId());
-
-                if (notAlreadyRemoved && !edge.isSelfLoop() && edge.getDirection() != null && edge.getDirection().equals(EdgeDirection.DIRECTED)) {
-                    EdgeDraftImpl opposite = getOpposite(edge);
-                    if (opposite != null && edgeMap.containsKey(opposite.getId())) {
-                        mergeDirectedEdges(opposite, edge);
-                        removeEdge(opposite);
-                        mutualEdgesRemoved++;
-                    }
-                }
-            }
-            if (mutualEdgesRemoved != 0)
-                report.logIssue(new Issue(NbBundle.getMessage(
-                    ImportContainerImpl.class, "ImportContainerClose_MutualEdgesRemoved", mutualEdgesRemoved
-                ), Level.WARNING));
-        }
         //TODO check when mixed is forced
 
         //Clean autoNode
@@ -902,34 +880,6 @@ public class ImportContainerImpl implements Container, ContainerLoader, Containe
         }
 
         //MANAGEMENT
-    }
-
-    protected void mergeDirectedEdges(EdgeDraftImpl source, EdgeDraftImpl dest) {
-        EdgeMergeStrategy mergeStrategy = parameters.getEdgesMergeStrategy();
-        double result = dest.getWeight();
-        switch (mergeStrategy) {
-            case AVG:
-                result = (source.getWeight() + dest.getWeight()) / 2.0;
-                break;
-            case MAX:
-                result = Math.max(source.getWeight(), dest.getWeight());
-                break;
-            case MIN:
-                result = Math.min(source.getWeight(), dest.getWeight());
-                break;
-            case SUM:
-                result = source.getWeight() + dest.getWeight();
-                break;
-            case FIRST:
-                result = dest.getWeight();
-                break;
-            case LAST:
-                result = source.getWeight();
-                break;
-            default:
-                break;
-        }
-        dest.setWeight(result);
     }
 
     @Override

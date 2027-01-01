@@ -6,6 +6,7 @@ elarteviveenloja,unl,Undirected,,833
 loja,municipiodeloja,Undirected,,58
 felizviernes,loja,Undirected,,6
 videovigilanciaecu911durante,elarteviveenloja,Undirected,,28
+elarteviveenloja,todaunavida,Undirected,,164
 elarteviveenloja,cbamprendo,Undirected,,4
 cbamprendo,artesvivasloja,Undirected,,1
 artesvivasloja,3i,Undirected,,1
@@ -18,7 +19,6 @@ unl,sosunl,Undirected,,71
 arcsa,salud,Undirected,,12
 salud,elarteviveenloja,Undirected,,35
 patriciovallejo,elarteviveenloja,Undirected,,21
-elarteviveenloja,todaunavida,Undirected,,164
 elarteviveenloja,videovigilanciaecu911,Undirected,,29
 elarteviveenloja,fiavl,Undirected,,76
 elscomediants,loja,Undirected,,2
@@ -29,11 +29,11 @@ ecu911,elarteviveenloja,Undirected,,130
 cbamprendo,3h,Undirected,,2
 temblor,elarteviveenloja,Undirected,,2
 unl,ecuador,Undirected,,26
+elarteviveenloja,ecuador,Undirected,,174
 elarteviveenloja,elarteviveenloja,Undirected,,292
 municipiodeloja,elarteviveenloja,Undirected,,38
 elarteviveenloja,telediario,Undirected,,10
 loja,ecuador,Undirected,,70
-ecuador,elarteviveenloja,Undirected,,174
 elarteviveenloja,leninmoreno,Undirected,,4
 leninmoreno,loja,Undirected,,4
 elarteviveenloja,fiestasdeloja,Undirected,,1
@@ -75,6 +75,7 @@ moreno,elarteviveenloja,Undirected,,2
 fiavl2017,los4mundosdelsur,Undirected,,1
 blogs,educativos,Undirected,,1
 educativos,latinoamerica,Undirected,,1
+elarteviveenloja,guayaquil,Undirected,,5
 revistameets,elarteviveenloja,Undirected,,1
 fiavl2017,ilovecrepesncofee,Undirected,,1
 ilovecrepesncofee,undulceantojo,Undirected,,1
@@ -217,7 +218,6 @@ quito,elarteviveenloja,Undirected,,14
 raulpereztorres,bogota,Undirected,,2
 bogota,elarteviveenloja,Undirected,,3
 colombia,elarteviveenloja,Undirected,,1
-guayaquil,elarteviveenloja,Undirected,,5
 mevoyaloja,elarteviveenloja,Undirected,,1
 esmeraldas,caminoaloja,Undirected,,2
 lojacunadeartistas,elarteviveenloja,Undirected,,3
