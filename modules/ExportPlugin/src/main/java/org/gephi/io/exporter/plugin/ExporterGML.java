@@ -189,7 +189,7 @@ public class ExporterGML implements GraphExporter, CharacterExporter, LongTask {
         printTag("source " + edge.getSource().getId());
         printTag("target " + edge.getTarget().getId());
         if (exportLabel && edge.getLabel() != null) {
-            printTag("label \"" + edge.getLabel() + "\"");
+            printTag("label \"" + escape(edge.getLabel()) + "\"");
         }
         if (exportEdgeSize) {
             if (exportDynamicWeight) {
@@ -230,7 +230,7 @@ public class ExporterGML implements GraphExporter, CharacterExporter, LongTask {
         printOpen("node");
         printTag("id " + node.getId());
         if (exportLabel && node.getLabel() != null) {
-            printTag("label \"" + node.getLabel() + "\"");
+            printTag("label \"" + escape(node.getLabel()) + "\"");
         }
         if (exportCoordinates || exportNodeSize || exportColor) {
             printOpen("graphics");
@@ -368,6 +368,13 @@ public class ExporterGML implements GraphExporter, CharacterExporter, LongTask {
 
     private String formatValue(Object obj) {
         String res = obj.toString();
-        return res.replace("\r\n", " ").replace("\n", " ").replace('\"', ' ');//remove " and line feeds
+        return escape(res.replace("\r\n", " ").replace("\n", " "));//remove line feeds
+    }
+
+    /**
+     * Writes ampersands and quotes as character entities, because a quote ends a GML string.
+     */
+    private String escape(String s) {
+        return s.replace("&", "&amp;").replace("\"", "&quot;");
     }
 }

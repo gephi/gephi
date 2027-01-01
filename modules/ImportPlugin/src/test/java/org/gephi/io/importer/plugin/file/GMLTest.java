@@ -42,6 +42,27 @@ public class GMLTest {
     }
 
     @Test
+    public void testCharacterEntities() {
+        assertLabel("a\"b", "a&quot;b");
+        assertLabel("Müller", "M&#252;ller");
+        assertLabel("Müller", "M&#xFC;ller");
+        assertLabel("✅", "&#9989;");
+        assertLabel("&quot;", "&amp;quot;");
+        assertLabel("AT&T; <$1>", "AT&T; &lt;$1&gt;");
+        assertLabel("&#9999999;", "&#9999999;");
+    }
+
+    private void assertLabel(String expected, String gmlLabel) {
+        ImporterGML importer = new ImporterGML();
+        importer.setReader(new StringReader("graph [ node [ id 1 label \"" + gmlLabel + "\" ] ]"));
+
+        Container container = new ImportContainerImpl();
+        importer.execute(container.getLoader());
+
+        Assert.assertEquals(expected, Utils.toNodesArray(container)[0].getLabel());
+    }
+
+    @Test
     public void testInvalidNumericPropertyKey() {
         ImporterGML importer = new ImporterGML();
         importer.setReader(new StringReader("graph [ node [ 1.0 value ] ]"));
