@@ -419,6 +419,25 @@ public class ModularityTest extends TestCase {
         }
     }
 
+    @Test
+    public void testSelfLoopDoesNotChangeUnweightedModularity() {
+        GraphModel graphModel = GraphGenerator.generateNullUndirectedGraph(6);
+        UndirectedGraph graph = graphModel.getUndirectedGraph();
+        Node[] nodes = graph.getNodes().toArray();
+        int[][] edges = {{0, 1}, {1, 2}, {0, 2}, {3, 4}, {4, 5}, {3, 5}, {2, 3}, {0, 0}};
+        for (int[] edge : edges) {
+            graph.addEdge(graphModel.factory().newEdge(nodes[edge[0]], nodes[edge[1]], false));
+        }
+
+        // Ignoring the self-loop leaves two triangles with six internal edges and equal degrees.
+        for (boolean weighted : new boolean[] {true, false}) {
+            Modularity mod = new Modularity();
+            mod.setUseWeight(weighted);
+            mod.execute(graph);
+            assertEquals(6.0 / 7 - 0.5, mod.getModularity(), 1e-9);
+        }
+    }
+
     /**
      * The first level groups {0, 2}, {1, 4} and {3, 5}. On the next one {0, 2} joins {3, 5}, and {3, 5}
      * must then leave for {1, 4}. Counting its self-loop (edge 3-5) as a link to {0, 2} kept it there.

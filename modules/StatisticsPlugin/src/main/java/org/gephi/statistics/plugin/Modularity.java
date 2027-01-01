@@ -230,7 +230,7 @@ public class Modularity implements Statistics, LongTask {
         }
 
         fillComStructure(graph, theStructure, comStructure);
-        double[] degreeCount = fillDegreeCount(graph, theStructure, comStructure, nodeDegrees, weighted);
+        double[] degreeCount = fillDegreeCount(theStructure, comStructure, nodeDegrees);
 
         double computedModularity = finalQ(comStructure, degreeCount, graph, theStructure, totalWeight, 1., weighted);
         double computedModularityResolution =
@@ -275,18 +275,12 @@ public class Modularity implements Statistics, LongTask {
         return comStructure;
     }
 
-    private double[] fillDegreeCount(Graph graph, CommunityStructure theStructure, int[] comStructure,
-                                     double[] nodeDegrees, boolean weighted) {
+    private double[] fillDegreeCount(CommunityStructure theStructure, int[] comStructure, double[] nodeDegrees) {
         double[] degreeCount = new double[theStructure.communities.size()];
 
-        for (Node node : graph.getNodes()) {
-            int index = theStructure.map.get(node);
-            if (weighted) {
-                degreeCount[comStructure[index]] += nodeDegrees[index];
-            } else {
-                degreeCount[comStructure[index]] += graph.getDegree(node);
-            }
-
+        // The original node degrees exclude self-loops in both modes, just like the total edge weight.
+        for (int index = 0; index < nodeDegrees.length; index++) {
+            degreeCount[comStructure[index]] += nodeDegrees[index];
         }
         return degreeCount;
     }
